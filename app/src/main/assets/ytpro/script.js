@@ -1314,6 +1314,9 @@ if(!finished) ytproCommentsRetryTimer = setInterval(attempt, 350);
 所以：优先选“不在顶栏里、且在 ytm-watch 内”的信息区，否则退到 ytm-watch 内容区的开头。*/
 function ytproAttachToolbar(toolbar){
 if(!toolbar) return false;
+/*固定后工具条挂在 <html> 下；只要还在文档里就不要再塞回页面容器，
+否则 fixed 会被祖先 transform 带偏*/
+if(document.documentElement.contains(toolbar)) return false;
 var watch = document.querySelector('ytm-watch');
 var names = ["ytm-slim-video-metadata-section-renderer", "ytm-video-metadata-renderer", "ytm-slim-metadata-renderer"];
 var meta = null;
@@ -3468,26 +3471,3 @@ true);
 
 
 }
-
-
-/*==== TEMP DEBUG3 ====*/
-if(window.location.href.indexOf("youtube.com/watch") > -1){
-setTimeout(function(){
-var L=[];
-var t=document.getElementById("ytproMainDivE");
-L.push("toolbar "+(t?"yes":"NO"));
-if(t){
-var r=t.getBoundingClientRect();
-L.push("parent "+(t.parentElement?t.parentElement.tagName:"-"));
-L.push("style pos "+t.style.position+" top "+t.style.top+" disp "+t.style.display+" z "+t.style.zIndex);
-L.push("rect top "+Math.round(r.top)+" left "+Math.round(r.left)+" w "+Math.round(r.width)+" h "+Math.round(r.height));
-L.push("pin "+t._pinned+" view "+t._top);
-}
-L.push("playerBottom "+ytproPlayerBottom()+" vh "+window.innerHeight);
-L.push("scrollY "+Math.round(window.scrollY));
-var b=document.createElement("pre");
-b.style.cssText="position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:#000;color:#0f0;font-size:12px;padding:8px;margin:0;white-space:pre-wrap";
-b.textContent=L.join("\n"); document.body.appendChild(b);
-},6500);
-}
-/*==== END TEMP DEBUG3 ====*/
