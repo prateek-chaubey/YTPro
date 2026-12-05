@@ -1388,94 +1388,109 @@ return {parent: content, before: null};
 return null;
 }
 
-/*面板定位：让面板正好贴在播放器下方，并把高度撑满剩余屏幕，
-这样它就是“视频下方一整块独立区域”，YouTube 的相关视频被挤到下面看不见。*/
-function ytproFitInlinePanel(panel){
+/*评论/聊天是一个“独立空间”：
+贴着播放器下沿、占满下方整屏，opaque 背景盖住页面里的相关视频，
+视频始终留在上方可见，点视频也不会把评论关掉。
+打开时锁住页面滚动，避免视频被滚走。*/
+var ytproCommentsScrollLock = false;
+
+function ytproPlayerBottom(){
 try{
 var player = document.getElementById("player-container-id") || document.querySelector(".video-stream");
-var playerH = 0;
 if(player){
-var pr = player.getBoundingClientRect();
-if(pr.height > 0) playerH = pr.height;
+var r = player.getBoundingClientRect();
+if(r.height > 0 && r.bottom > 0) return Math.round(r.bottom);
 }
-var rect = panel.getBoundingClientRect();
-var topInPage = (window.scrollY || window.pageYOffset || 0) + rect.top;
-var target = Math.max(0, topInPage - playerH - 4);
-try{ window.scrollTo({top:target, behavior:"smooth"}); }catch(e){ window.scrollTo(0, target); }
-
-setTimeout(function(){
-var top = panel.getBoundingClientRect().top;
-var avail = Math.round(window.innerHeight - Math.max(top, 0) - 6);
-panel.style.height = Math.max(260, avail) + "px";
-}, 450);
 }catch(e){}
+return 0;
+}
+
+function ytproPositionCommentsSpace(panel){
+panel.style.top = Math.max(0, ytproPlayerBottom()) + "px";
+}
+
+function ytproCloseCommentsPanel(){
+var panel = document.getElementById("ytproCommentsDiv");
+if(panel){
+try{ if(panel._onResize) window.removeEventListener("resize", panel._onResize); }catch(e){}
+panel.remove();
+}
+if(ytproCommentsScrollLock){
+try{ document.body.style.overflow = ""; }catch(e){}
+ytproCommentsScrollLock = false;
+}
 }
 
 function ytproShowInlineCommentsFallback(vid){
-var existing = document.getElementById("ytproCommentsDiv");
-if(existing){ existing.remove(); }
+ytproCloseCommentsPanel();
 
 var live = false;
 try{ live = !!vid && ytproIsLiveVideo(vid); }catch(e){}
 
 var panel = document.createElement("div");
 panel.id = "ytproCommentsDiv";
-panel.style.cssText = "display:flex;flex-direction:column;box-sizing:border-box;width:100%;margin:10px 0 16px 0;padding:12px 14px;border-radius:14px;" +
-"background:" + (isD ? "#1c1c1c" : "#f4f4f4") + ";border:1px solid " + (isD ? "#3a3a3a" : "#dcdcdc") + ";" +
-"color:" + (isD ? "#f5f5f5" : "#222") + ";font-size:14px;line-height:1.45;";
 
-var btnStyle = "width:auto;min-width:160px;padding:9px 14px;border-radius:999px;background:" + d + ";color:" + c + ";";
+var btnStyle = "width:auto;min-width:150px;padding:9px 14px;border-radius:999px;background:" + d + ";color:" + c + ";";
 var head = '<div style="flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
 '<b style="font-size:17px;">' + ytproT(live ? "liveChat" : "comments") + '</b>' +
 '<button data-action="closeComments" style="width:auto;min-width:40px;padding:7px 11px;border-radius:999px;background:' + (isD ? "#353535" : "#e6e6e6") + ';color:' + (isD ? "#fff" : "#111") + ';">X</button>' +
 '</div>';
-
-var body = live
-? '<div id="ytproInlineChatSlot" style="flex:1 1 auto;min-height:0;margin-top:10px;"></div>'
-: '<div style="flex:0 0 auto;margin-top:10px;">' + ytproT("commentsUnavailable") + '</div>';
-
-body += '<div style="flex:0 0 auto;margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;">' +
+var footer = '<div style="flex:0 0 auto;margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;">' +
 '<button data-action="openNativeComments" style="' + btnStyle + '">' + ytproT("openYouTubeComments") + '</button>' +
 '</div>';
 
-panel.innerHTML = head + body;
+if(live){
+panel.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483000;display:flex;flex-direction:column;box-sizing:border-box;" +
+"padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px)) 12px;" +
+"background:" + (isD ? "#0f0f0f" : "#ffffff") + ";color:" + (isD ? "#f5f5f5" : "#222") + ";" +
+"border-top:1px solid " + (isD ? "#333" : "#ddd") + ";font-size:14px;line-height:1.45;";
+panel.innerHTML = head + '<div id="ytproInlineChatSlot" style="flex:1 1 auto;min-height:0;margin-top:8px;"></div>' + footer;
+}else{
+panel.style.cssText = "display:flex;flex-direction:column;box-sizing:border-box;width:100%;margin:10px 0 16px 0;padding:12px 14px;border-radius:14px;" +
+"background:" + (isD ? "#1c1c1c" : "#f4f4f4") + ";border:1px solid " + (isD ? "#3a3a3a" : "#dcdcdc") + ";" +
+"color:" + (isD ? "#f5f5f5" : "#222") + ";font-size:14px;line-height:1.45;";
+panel.innerHTML = head + '<div style="flex:0 0 auto;margin-top:10px;">' + ytproT("commentsUnavailable") + '</div>' + footer;
+}
 
 panel.addEventListener("click", function(ev){
 var btn = ev.target.closest("[data-action]");
 if(!btn) return;
-if(btn.dataset.action === "closeComments"){ panel.remove(); return; }
+if(btn.dataset.action === "closeComments"){ ytproCloseCommentsPanel(); return; }
 if(btn.dataset.action === "openNativeComments"){
-panel.remove();
+ytproCloseCommentsPanel();
 ytproOpenCommentsWithRetry(function(){
 Android.showToast(ytproT("commentsUnavailable"));
 });
 }
 });
 
-var host = ytproCommentsHost();
-if(host && host.parent){ host.parent.insertBefore(panel, host.before); }
-else { document.body.appendChild(panel); }
-
-/*直播：直接把聊天内嵌进来，视频仍在上方可见*/
 if(live){
+document.body.appendChild(panel);
+ytproPositionCommentsSpace(panel);
+panel._onResize = function(){ ytproPositionCommentsSpace(panel); };
+window.addEventListener("resize", panel._onResize);
+try{ document.body.style.overflow = "hidden"; ytproCommentsScrollLock = true; }catch(e){}
+
 var slot = panel.querySelector("#ytproInlineChatSlot");
 if(slot){
 var frame = document.createElement("iframe");
 frame.src = ytproLiveChatUrl(vid);
 frame.setAttribute("referrerpolicy", "origin");
 frame.setAttribute("allow", "autoplay; encrypted-media");
-frame.style.cssText = "display:block;width:100%;height:100%;min-height:220px;border:0;border-radius:10px;background:" + (isD ? "#0f0f0f" : "#fff") + ";";
+frame.style.cssText = "display:block;width:100%;height:100%;min-height:200px;border:0;border-radius:10px;background:" + (isD ? "#0f0f0f" : "#fff") + ";";
 slot.appendChild(frame);
 }
-ytproFitInlinePanel(panel);
 }else{
+var host = ytproCommentsHost();
+if(host && host.parent){ host.parent.insertBefore(panel, host.before); }
+else { document.body.appendChild(panel); }
 try{ panel.scrollIntoView({behavior:"smooth", block:"center"}); }catch(e){}
 }
 }
 
 function ytproCommentsPanel(){
 var existing = document.getElementById("ytproCommentsDiv");
-if(existing){ existing.remove(); return; }
+if(existing){ ytproCloseCommentsPanel(); return; }
 
 if(!/youtube\.com\/(watch|shorts)/.test(window.location.href)){
 Android.showToast(ytproT("commentsOnlyWatch"));
@@ -1528,7 +1543,7 @@ return;
 if(ytproAutoLiveChatVideoId !== vid){
 ytproAutoLiveChatVideoId = vid;
 ytproAutoLiveChatOpenedVideoId = "";
-try{ document.getElementById("ytproCommentsDiv")?.remove(); }catch(e){}
+try{ ytproCloseCommentsPanel(); }catch(e){}
 try{ document.getElementById("ytproLiveChatInline")?.remove(); }catch(e){}
 }
 }
@@ -2938,7 +2953,7 @@ window.onhashchange=()=>{
 try{document.getElementById("outerdownytprodiv").remove();}catch{}
 try{document.getElementById("outerheartsdiv").remove();}catch{}
 try{document.getElementById("settingsprodiv").remove();}catch{}
-try{document.getElementById("ytproCommentsDiv").remove();}catch{}
+try{ ytproCloseCommentsPanel(); }catch{}
 //try{document.querySelector("#ytproDownloadIndicator").remove();}catch{}
 //try{document.querySelector("#ytProDownloaderDiv").remove();}catch{}
 if(window.location.hash == "#download"){
