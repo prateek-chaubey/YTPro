@@ -3447,3 +3447,29 @@ true);
 
 
 }
+
+/*==== TEMP DEBUG2 ====*/
+if(window.location.href.indexOf("youtube.com/watch") > -1){
+setTimeout(function(){
+var L = [];
+L.push("url " + location.href.slice(0, 40));
+var t = document.getElementById("ytproMainDivE");
+L.push("toolbar " + (t ? "yes" : "NO"));
+if(t){
+var r = t.getBoundingClientRect();
+L.push("inBody " + document.body.contains(t) + " parent " + (t.parentElement ? t.parentElement.tagName : "-"));
+L.push("pos " + t.style.position + " top " + t.style.top + " disp " + t.style.display);
+L.push("rect t" + Math.round(r.top) + " l" + Math.round(r.left) + " w" + Math.round(r.width) + " h" + Math.round(r.height));
+L.push("pinned " + t._pinned + " _top " + t._top);
+L.push("kids " + (t.children[0] ? t.children[0].children.length : -1));
+}
+L.push("fullscreen " + (document.fullscreenElement ? document.fullscreenElement.tagName : "no"));
+L.push("playerBottom " + ytproPlayerBottom());
+L.push("vh " + window.innerHeight + " scrollY " + Math.round(window.scrollY));
+var box = document.createElement("pre");
+box.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:#000;color:#0f0;font-size:12px;line-height:1.5;padding:8px;margin:0;white-space:pre-wrap";
+box.textContent = L.join("\n");
+document.body.appendChild(box);
+}, 6000);
+}
+/*==== END TEMP DEBUG2 ====*/
