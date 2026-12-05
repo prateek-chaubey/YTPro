@@ -1371,6 +1371,12 @@ spacer.id = "ytproToolbarSpacer";
 spacer.setAttribute("style", "height:50px;width:100%;");
 if(toolbar.parentNode) toolbar.parentNode.insertBefore(spacer, toolbar);
 
+/*必须挂到 body 下：祖先节点带 transform 时 fixed 会相对祖先定位，
+实测 top:253 会被渲染到 504，工具条就“消失”了*/
+if(document.body && toolbar.parentNode !== document.body){
+document.body.appendChild(toolbar);
+}
+
 toolbar.style.position = "fixed";
 toolbar.style.left = "0";
 toolbar.style.right = "0";
@@ -1432,7 +1438,7 @@ if(meta && meta.parentNode && (!watch || watch.contains(meta))){
 return {parent: meta.parentNode, before: meta.nextSibling};
 }
 var toolbar = document.getElementById("ytproMainDivE");
-if(toolbar && toolbar.parentNode) return {parent: toolbar.parentNode, before: toolbar.nextSibling};
+if(toolbar && toolbar.parentNode && !toolbar._pinned) return {parent: toolbar.parentNode, before: toolbar.nextSibling};
 if(watch && watch.children.length > 1){
 var content = watch.children[watch.children.length - 1];
 return {parent: content, before: null};
@@ -3447,29 +3453,3 @@ true);
 
 
 }
-
-/*==== TEMP DEBUG2 ====*/
-if(window.location.href.indexOf("youtube.com/watch") > -1){
-setTimeout(function(){
-var L = [];
-L.push("url " + location.href.slice(0, 40));
-var t = document.getElementById("ytproMainDivE");
-L.push("toolbar " + (t ? "yes" : "NO"));
-if(t){
-var r = t.getBoundingClientRect();
-L.push("inBody " + document.body.contains(t) + " parent " + (t.parentElement ? t.parentElement.tagName : "-"));
-L.push("pos " + t.style.position + " top " + t.style.top + " disp " + t.style.display);
-L.push("rect t" + Math.round(r.top) + " l" + Math.round(r.left) + " w" + Math.round(r.width) + " h" + Math.round(r.height));
-L.push("pinned " + t._pinned + " _top " + t._top);
-L.push("kids " + (t.children[0] ? t.children[0].children.length : -1));
-}
-L.push("fullscreen " + (document.fullscreenElement ? document.fullscreenElement.tagName : "no"));
-L.push("playerBottom " + ytproPlayerBottom());
-L.push("vh " + window.innerHeight + " scrollY " + Math.round(window.scrollY));
-var box = document.createElement("pre");
-box.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:#000;color:#0f0;font-size:12px;line-height:1.5;padding:8px;margin:0;white-space:pre-wrap";
-box.textContent = L.join("\n");
-document.body.appendChild(box);
-}, 6000);
-}
-/*==== END TEMP DEBUG2 ====*/
