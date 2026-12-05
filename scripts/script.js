@@ -1341,12 +1341,47 @@ targetParent.insertBefore(toolbar, targetBefore);
 return true;
 }
 
+/*把工具条固定在播放器下沿：向上滚动视频时这几个按钮（Gemini/评论/收藏/下载）
+不会再被滚走。用 fixed + 原位置占位块，页面布局不会跳。*/
+function ytproPositionToolbar(toolbar){
+if(!toolbar) return;
+try{
+if(document.fullscreenElement){ toolbar.style.display = "none"; return; }
+toolbar.style.display = "block";
+toolbar.style.top = Math.max(0, ytproPlayerBottom()) + "px";
+}catch(e){}
+}
+
+function ytproPinToolbar(toolbar){
+if(!toolbar || toolbar._pinned) return;
+toolbar._pinned = true;
+
+var spacer = document.createElement("div");
+spacer.id = "ytproToolbarSpacer";
+spacer.setAttribute("style", "height:50px;width:100%;");
+if(toolbar.parentNode) toolbar.parentNode.insertBefore(spacer, toolbar);
+
+toolbar.style.position = "fixed";
+toolbar.style.left = "0";
+toolbar.style.right = "0";
+toolbar.style.zIndex = "2147482000";
+toolbar.style.background = isD ? "#0f0f0f" : "#ffffff";
+toolbar.style.boxShadow = isD ? "0 2px 10px rgba(0,0,0,.7)" : "0 2px 10px rgba(0,0,0,.12)";
+
+ytproPositionToolbar(toolbar);
+
+window.addEventListener("scroll", function(){ ytproPositionToolbar(toolbar); }, {passive:true});
+window.addEventListener("resize", function(){ ytproPositionToolbar(toolbar); });
+document.addEventListener("fullscreenchange", function(){ ytproPositionToolbar(toolbar); });
+}
+
 function ensureCommentButton(){
 if(window.location.href.indexOf("youtube.com/watch") < 0 && window.location.href.indexOf("youtube.com/shorts") < 0) return;
 var host = document.getElementById('ytproMainDivE');
 if(!host) return;
 /*工具条初始化时可能还没渲染出锚点，这里补一次挂载*/
 ytproAttachToolbar(host);
+ytproPinToolbar(host);
 if(document.getElementById("ytproCommentsBtn") != null) return;
 if(!host.querySelector("div")) return;
 var btn = document.createElement("div");
