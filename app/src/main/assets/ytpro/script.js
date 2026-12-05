@@ -1456,11 +1456,8 @@ Android.showToast(ytproT("commentsOnlyWatch"));
 return;
 }
 
-if(openYouTubeLiveChat()){
-Android.showToast(ytproT("liveChatOpened"));
-return;
-}
-
+/*不再去点 YouTube 自己的聊天入口：有些页面会跳到独立聊天页，把视频顶掉。
+统一用下面的内联面板，视频始终留在上方。*/
 var vid = getVideoIdFromUrl();
 
 /*直播页的评论区通常不存在（只有聊天），直接内嵌聊天，别让用户等重试*/
