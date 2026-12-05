@@ -1396,7 +1396,7 @@ document.documentElement.appendChild(toolbar);
 toolbar.style.position = "fixed";
 toolbar.style.left = "0";
 toolbar.style.right = "0";
-toolbar.style.zIndex = "2147482000";
+toolbar.style.zIndex = "2147483647";
 toolbar.style.background = isD ? "#0f0f0f" : "#ffffff";
 toolbar.style.boxShadow = isD ? "0 2px 10px rgba(0,0,0,.7)" : "0 2px 10px rgba(0,0,0,.12)";
 
@@ -1420,6 +1420,7 @@ var host = document.getElementById('ytproMainDivE');
 if(!host) return;
 /*工具条初始化时可能还没渲染出锚点，这里补一次挂载*/
 ytproAttachToolbar(host);
+ytproPinToolbar(host);
 if(document.getElementById("ytproCommentsBtn") != null) return;
 if(!host.querySelector("div")) return;
 var btn = document.createElement("div");
@@ -3467,3 +3468,26 @@ true);
 
 
 }
+
+
+/*==== TEMP DEBUG3 ====*/
+if(window.location.href.indexOf("youtube.com/watch") > -1){
+setTimeout(function(){
+var L=[];
+var t=document.getElementById("ytproMainDivE");
+L.push("toolbar "+(t?"yes":"NO"));
+if(t){
+var r=t.getBoundingClientRect();
+L.push("parent "+(t.parentElement?t.parentElement.tagName:"-"));
+L.push("style pos "+t.style.position+" top "+t.style.top+" disp "+t.style.display+" z "+t.style.zIndex);
+L.push("rect top "+Math.round(r.top)+" left "+Math.round(r.left)+" w "+Math.round(r.width)+" h "+Math.round(r.height));
+L.push("pin "+t._pinned+" view "+t._top);
+}
+L.push("playerBottom "+ytproPlayerBottom()+" vh "+window.innerHeight);
+L.push("scrollY "+Math.round(window.scrollY));
+var b=document.createElement("pre");
+b.style.cssText="position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:#000;color:#0f0;font-size:12px;padding:8px;margin:0;white-space:pre-wrap";
+b.textContent=L.join("\n"); document.body.appendChild(b);
+},6500);
+}
+/*==== END TEMP DEBUG3 ====*/
