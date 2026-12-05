@@ -1387,10 +1387,10 @@ spacer.id = "ytproToolbarSpacer";
 spacer.setAttribute("style", "height:50px;width:100%;");
 if(toolbar.parentNode) toolbar.parentNode.insertBefore(spacer, toolbar);
 
-/*必须挂到 body 下：祖先节点带 transform 时 fixed 会相对祖先定位，
+/*必须挂到 <html> 根节点：祖先带 transform 时 fixed 会相对祖先定位，
 实测 top:253 会被渲染到 504，工具条就“消失”了*/
-if(document.body && toolbar.parentNode !== document.body){
-document.body.appendChild(toolbar);
+if(document.documentElement && toolbar.parentNode !== document.documentElement){
+document.documentElement.appendChild(toolbar);
 }
 
 toolbar.style.position = "fixed";
@@ -1420,6 +1420,7 @@ var host = document.getElementById('ytproMainDivE');
 if(!host) return;
 /*工具条初始化时可能还没渲染出锚点，这里补一次挂载*/
 ytproAttachToolbar(host);
+ytproPinToolbar(host);
 if(document.getElementById("ytproCommentsBtn") != null) return;
 if(!host.querySelector("div")) return;
 var btn = document.createElement("div");
@@ -1471,20 +1472,17 @@ var ytproCommentsScrollLock = false;
 
 function ytproPlayerBottom(){
 try{
-/*优先用真正的 <video> 盒子：播放器容器有时比画面高，
-按容器算会让面板顶部被播放器的透明触摸层盖住，点不到 X*/
-var v = document.querySelector(".video-stream");
-if(v){
-var vr = v.getBoundingClientRect();
-if(vr.height > 0 && vr.bottom > 0) return Math.round(vr.bottom) + 2;
-}
-var player = document.getElementById("player-container-id");
-if(player){
-var pr = player.getBoundingClientRect();
-if(pr.height > 0 && pr.bottom > 0) return Math.round(pr.bottom) + 2;
+var cands = [document.querySelector(".video-stream"), document.getElementById("player-container-id")];
+var watch = document.querySelector("ytm-watch");
+if(watch && watch.children.length) cands.push(watch.children[0]);
+for(var i = 0; i < cands.length; i++){
+var el = cands[i];
+if(!el) continue;
+var r = el.getBoundingClientRect();
+if(r.height > 20 && r.bottom > 20) return Math.round(r.bottom) + 2;
 }
 }catch(e){}
-return 0;
+return Math.round(window.innerWidth * 9 / 16) + 2;
 }
 
 function ytproPositionCommentsSpace(panel){
