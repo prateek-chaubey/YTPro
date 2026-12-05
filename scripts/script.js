@@ -1396,10 +1396,17 @@ var ytproCommentsScrollLock = false;
 
 function ytproPlayerBottom(){
 try{
-var player = document.getElementById("player-container-id") || document.querySelector(".video-stream");
+/*优先用真正的 <video> 盒子：播放器容器有时比画面高，
+按容器算会让面板顶部被播放器的透明触摸层盖住，点不到 X*/
+var v = document.querySelector(".video-stream");
+if(v){
+var vr = v.getBoundingClientRect();
+if(vr.height > 0 && vr.bottom > 0) return Math.round(vr.bottom) + 2;
+}
+var player = document.getElementById("player-container-id");
 if(player){
-var r = player.getBoundingClientRect();
-if(r.height > 0 && r.bottom > 0) return Math.round(r.bottom);
+var pr = player.getBoundingClientRect();
+if(pr.height > 0 && pr.bottom > 0) return Math.round(pr.bottom) + 2;
 }
 }catch(e){}
 return 0;
@@ -1440,7 +1447,7 @@ var footer = '<div style="flex:0 0 auto;margin-top:8px;display:flex;flex-wrap:wr
 '</div>';
 
 if(live){
-panel.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483000;display:flex;flex-direction:column;box-sizing:border-box;" +
+panel.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483647;display:flex;flex-direction:column;box-sizing:border-box;" +
 "padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px)) 12px;" +
 "background:" + (isD ? "#0f0f0f" : "#ffffff") + ";color:" + (isD ? "#f5f5f5" : "#222") + ";" +
 "border-top:1px solid " + (isD ? "#333" : "#ddd") + ";font-size:14px;line-height:1.45;";
@@ -1453,6 +1460,7 @@ panel.innerHTML = head + '<div style="flex:0 0 auto;margin-top:10px;">' + ytproT
 }
 
 panel.addEventListener("click", function(ev){
+try{ ev.stopPropagation(); }catch(e){}
 var btn = ev.target.closest("[data-action]");
 if(!btn) return;
 if(btn.dataset.action === "closeComments"){ ytproCloseCommentsPanel(); return; }
