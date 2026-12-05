@@ -1304,24 +1304,39 @@ if(!finished) ytproCommentsRetryTimer = setInterval(attempt, 350);
 }
 
 /*挂载自定义工具条。
-原来只认 .slim-video-action-bar-actions，而新版移动版页面里这个节点经常不存在
-（实测 NASA 直播页为 null），结果工具条要么插进游离节点、要么挂到 body 顶部盖住
-YouTube 头部。现在改成插到“视频信息区”前面（播放器下方、标题上方），找不到再退到播放器后面。*/
+踩过的坑：
+1) .slim-video-action-bar-actions 在新版页面里经常不存在（实测为 null）；
+2) ytm-slim-video-metadata-section-renderer 在滚动状态下会变成顶栏里的“精简信息条”，
+   插在它前面会把工具条塞进顶部栏盖住 YouTube 头部；
+3) #player-container-id 有时直接挂在 body 上，插在它后面会跑到页面最顶上。
+所以：优先选“不在顶栏里、且在 ytm-watch 内”的信息区，否则退到 ytm-watch 内容区的开头。*/
 function ytproAttachToolbar(toolbar){
-if(!toolbar || document.body.contains(toolbar)) return false;
-var meta = document.querySelector('ytm-slim-video-metadata-section-renderer') ||
-document.querySelector('ytm-video-metadata-renderer') ||
-document.querySelector('ytm-slim-metadata-renderer');
-if(meta && meta.parentNode){
-meta.parentNode.insertBefore(toolbar, meta);
-return true;
+if(!toolbar) return false;
+var watch = document.querySelector('ytm-watch');
+var names = ["ytm-slim-video-metadata-section-renderer", "ytm-video-metadata-renderer", "ytm-slim-metadata-renderer"];
+var meta = null;
+for(var i = 0; i < names.length; i++){
+var m = document.querySelector(names[i]);
+if(!m) continue;
+if(m.closest && m.closest("ytm-mobile-topbar-renderer")) continue;
+meta = m;
+break;
 }
-var player = document.getElementById('player-container-id');
-if(player && player.parentNode){
-player.parentNode.insertBefore(toolbar, player.nextSibling);
-return true;
+
+var targetParent = null;
+var targetBefore = null;
+if(meta && meta.parentNode && (!watch || watch.contains(meta))){
+targetParent = meta.parentNode;
+targetBefore = meta;
+}else if(watch && watch.children.length > 1){
+var content = watch.children[watch.children.length - 1];
+targetParent = content;
+targetBefore = content.firstChild;
 }
-return false;
+if(!targetParent) return false;
+if(toolbar.parentNode === targetParent) return true;
+targetParent.insertBefore(toolbar, targetBefore);
+return true;
 }
 
 function ensureCommentButton(){
