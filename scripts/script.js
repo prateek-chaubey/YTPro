@@ -3267,3 +3267,43 @@ true);
 
 
 }
+
+/*==== TEMP DEBUG (remove before final commit) ====*/
+function ytproDebugDump(){
+var lines = [];
+lines.push("URL: " + location.href);
+var t = document.getElementById("ytproMainDivE");
+lines.push("toolbar attached: " + (t ? document.body.contains(t) : "missing"));
+if(t){
+var tr = t.getBoundingClientRect();
+lines.push("toolbar rect: top=" + Math.round(tr.top) + " h=" + Math.round(tr.height) + " w=" + Math.round(tr.width));
+lines.push("toolbar parent: " + (t.parentElement ? t.parentElement.tagName + " | " + String(t.parentElement.className).slice(0,60) : "-"));
+lines.push("toolbar scrollLeft=" + t.scrollLeft + " scrollWidth=" + t.scrollWidth);
+lines.push("buttons: " + Array.from(t.children[0].children).map(function(c){ return (c.id || c.textContent.trim().slice(0,6)); }).join(" , "));
+}
+var w = document.querySelector("ytm-watch");
+if(w){
+lines.push("--- ytm-watch children ---");
+Array.from(w.children).forEach(function(c){
+var r = c.getBoundingClientRect();
+lines.push("  " + c.tagName + " top=" + Math.round(r.top) + " h=" + Math.round(r.height));
+});
+}
+lines.push("--- selectors ---");
+["slim-video-action-bar-actions","ytm-slim-video-metadata-section-renderer","ytm-slim-video-action-bar-renderer","ytm-video-metadata-renderer","#player-container-id","ytm-comments-entry-point-header-renderer","ytm-slim-comments-entry-point-header-renderer","ytm-comment-section-renderer","#comments-button"].forEach(function(sel){
+var el = document.querySelector(sel);
+if(!el){ lines.push(sel + " -> null"); return; }
+var r = el.getBoundingClientRect();
+lines.push(sel + " -> top=" + Math.round(r.top) + " h=" + Math.round(r.height));
+});
+var box = document.createElement("pre");
+box.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:#000;color:#0f0;font-size:11px;line-height:1.4;overflow:auto;padding:8px;white-space:pre-wrap;margin:0";
+box.textContent = lines.join("\n");
+document.body.appendChild(box);
+}
+if(window.location.search.indexOf("ytprodebug") > -1){
+var mode = window.location.search.split("ytprodebug=")[1] || "";
+if(mode.indexOf("comments") === 0){ setTimeout(function(){ ytproCommentsPanel(); }, 4000); }
+else { setTimeout(ytproDebugDump, 4000); }
+}
+/*==== END TEMP DEBUG ====*/
