@@ -1348,7 +1348,17 @@ if(!toolbar) return;
 try{
 if(document.fullscreenElement){ toolbar.style.display = "none"; return; }
 toolbar.style.display = "block";
-toolbar.style.top = Math.max(0, ytproPlayerBottom()) + "px";
+var top = ytproPlayerBottom();
+/*播放器还没就绪时算出来是 0，这时不要贴到屏幕顶部（会被 YouTube 头部盖住），
+沿用上一次的有效位置，等 MutationObserver/重试再纠正*/
+if(top > 4){
+toolbar.style.top = top + "px";
+toolbar._top = top;
+}else if(toolbar._top){
+toolbar.style.top = toolbar._top + "px";
+}else{
+toolbar.style.top = "auto";
+}
 }catch(e){}
 }
 
@@ -1369,6 +1379,10 @@ toolbar.style.background = isD ? "#0f0f0f" : "#ffffff";
 toolbar.style.boxShadow = isD ? "0 2px 10px rgba(0,0,0,.7)" : "0 2px 10px rgba(0,0,0,.12)";
 
 ytproPositionToolbar(toolbar);
+/*播放器尺寸在加载过程中会变，前几秒多算几次*/
+[200, 500, 900, 1500, 2400, 3500].forEach(function(ms){
+setTimeout(function(){ ytproPositionToolbar(toolbar); }, ms);
+});
 
 window.addEventListener("scroll", function(){ ytproPositionToolbar(toolbar); }, {passive:true});
 window.addEventListener("resize", function(){ ytproPositionToolbar(toolbar); });
@@ -1382,6 +1396,7 @@ if(!host) return;
 /*工具条初始化时可能还没渲染出锚点，这里补一次挂载*/
 ytproAttachToolbar(host);
 ytproPinToolbar(host);
+ytproPositionToolbar(host);
 if(document.getElementById("ytproCommentsBtn") != null) return;
 if(!host.querySelector("div")) return;
 var btn = document.createElement("div");
