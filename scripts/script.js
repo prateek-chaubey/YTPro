@@ -1212,11 +1212,14 @@ if(el && el.getBoundingClientRect().height > 0) return el;
 凡是自定义标签名里带 COMMENT 的可见元素都当作评论区*/
 try{
 var allTags = document.getElementsByTagName("*");
+var best = null, bestH = 0;
 for(var t = 0; t < allTags.length && t < 5000; t++){
 var tagName = allTags[t].tagName || "";
 if(tagName.indexOf("COMMENT") < 0) continue;
-if(allTags[t].getBoundingClientRect().height > 0) return allTags[t];
+var h = allTags[t].getBoundingClientRect().height;
+if(h > bestH && h < 4000){ bestH = h; best = allTags[t]; }
 }
+if(best) return best;
 }catch(e){}
 
 var labelRe = /^(评论|全部评论|查看评论|Comments|View comments)(\s|$|\(|·|\d)/i;
@@ -1298,6 +1301,27 @@ ytproCommentsRetryTimer = null;
 }
 attempt();
 if(!finished) ytproCommentsRetryTimer = setInterval(attempt, 350);
+}
+
+/*挂载自定义工具条。
+原来只认 .slim-video-action-bar-actions，而新版移动版页面里这个节点经常不存在
+（实测 NASA 直播页为 null），结果工具条要么插进游离节点、要么挂到 body 顶部盖住
+YouTube 头部。现在改成插到“视频信息区”前面（播放器下方、标题上方），找不到再退到播放器后面。*/
+function ytproAttachToolbar(toolbar){
+if(!toolbar || document.body.contains(toolbar)) return false;
+var meta = document.querySelector('ytm-slim-video-metadata-section-renderer') ||
+document.querySelector('ytm-video-metadata-renderer') ||
+document.querySelector('ytm-slim-metadata-renderer');
+if(meta && meta.parentNode){
+meta.parentNode.insertBefore(toolbar, meta);
+return true;
+}
+var player = document.getElementById('player-container-id');
+if(player && player.parentNode){
+player.parentNode.insertBefore(toolbar, player.nextSibling);
+return true;
+}
+return false;
 }
 
 function ensureCommentButton(){
@@ -2207,27 +2231,6 @@ ytproMainDivA.setAttribute("id","ytproMainDivE");
 ytproMainDivA.setAttribute("style",`
 height:50px;width:100%;display:block;overflow:auto;
 `);
-
-/*挂载自定义工具条。
-原来只认 .slim-video-action-bar-actions，而新版移动版页面里这个节点经常不存在
-（实测 NASA 直播页为 null），结果工具条要么插进游离节点、要么挂到 body 顶部盖住
-YouTube 头部。现在改成插到“视频信息区”前面（播放器下方、标题上方），找不到再退到播放器后面。*/
-function ytproAttachToolbar(toolbar){
-if(!toolbar || document.body.contains(toolbar)) return false;
-var meta = document.querySelector('ytm-slim-video-metadata-section-renderer') ||
-document.querySelector('ytm-video-metadata-renderer') ||
-document.querySelector('ytm-slim-metadata-renderer');
-if(meta && meta.parentNode){
-meta.parentNode.insertBefore(toolbar, meta);
-return true;
-}
-var player = document.getElementById('player-container-id');
-if(player && player.parentNode){
-player.parentNode.insertBefore(toolbar, player.nextSibling);
-return true;
-}
-return false;
-}
 
 ytproAttachToolbar(ytproMainDivA);
 
@@ -3182,7 +3185,6 @@ catch{}
 
 // Start observing changes in the body
 observer.observe(targetNode, config);
-window.__ytproInitDone = true;
 ytproScheduleLiveChat();
 
 
@@ -3279,57 +3281,3 @@ true);
 
 
 }
-
-/*==== TEMP DEBUG (remove before final commit) ====*/
-function ytproDebugDump(){
-var lines = [];
-lines.push("URL: " + location.href);
-var t = document.getElementById("ytproMainDivE");
-lines.push("toolbar attached: " + (t ? document.body.contains(t) : "missing"));
-if(t){
-var tr = t.getBoundingClientRect();
-lines.push("toolbar rect: top=" + Math.round(tr.top) + " h=" + Math.round(tr.height) + " w=" + Math.round(tr.width));
-lines.push("toolbar parent: " + (t.parentElement ? t.parentElement.tagName + " | " + String(t.parentElement.className).slice(0,60) : "-"));
-lines.push("toolbar prev=" + (t.previousElementSibling ? t.previousElementSibling.tagName : "-") + " next=" + (t.nextElementSibling ? t.nextElementSibling.tagName : "-"));
-lines.push("toolbar scrollLeft=" + t.scrollLeft + " scrollWidth=" + t.scrollWidth);
-lines.push("init done: " + (window.__ytproInitDone === true));
-var cb = document.getElementById("ytproCommentsBtn");
-lines.push("comments btn: " + (cb ? "yes rect=" + JSON.stringify(cb.getBoundingClientRect()) : "NO"));
-try{ ensureCommentButton(); lines.push("ensureCommentButton: ok, btn now " + (document.getElementById("ytproCommentsBtn") ? "yes" : "NO")); }catch(e){ lines.push("ensureCommentButton threw: " + e.message); }
-if(t && t.children[0]){
-lines.push("--- toolbar items ---");
-Array.from(t.children[0].children).forEach(function(c){
-var r = c.getBoundingClientRect();
-lines.push("  " + (c.id || c.textContent.trim().slice(0,6)) + " x=" + Math.round(r.left) + " w=" + Math.round(r.width) + " h=" + Math.round(r.height));
-});
-}
-try{ var fe = ytproFindCommentsEntry(); lines.push("findCommentsEntry: " + (fe ? fe.tagName + " h=" + Math.round(fe.getBoundingClientRect().height) : "null")); }catch(e){ lines.push("findCommentsEntry threw: " + e.message); }
-lines.push("buttons: " + Array.from(t.children[0].children).map(function(c){ return (c.id || c.textContent.trim().slice(0,6)); }).join(" , "));
-}
-var w = document.querySelector("ytm-watch");
-if(w){
-lines.push("--- ytm-watch children ---");
-Array.from(w.children).forEach(function(c){
-var r = c.getBoundingClientRect();
-lines.push("  " + c.tagName + " top=" + Math.round(r.top) + " h=" + Math.round(r.height));
-});
-}
-lines.push("--- selectors ---");
-["slim-video-action-bar-actions","ytm-slim-video-metadata-section-renderer","ytm-slim-video-action-bar-renderer","ytm-video-metadata-renderer","#player-container-id","ytm-comments-entry-point-header-renderer","ytm-slim-comments-entry-point-header-renderer","ytm-comment-section-renderer","#comments-button"].forEach(function(sel){
-var el = document.querySelector(sel);
-if(!el){ lines.push(sel + " -> null"); return; }
-var r = el.getBoundingClientRect();
-lines.push(sel + " -> top=" + Math.round(r.top) + " h=" + Math.round(r.height));
-});
-var box = document.createElement("pre");
-box.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:#000;color:#0f0;font-size:11px;line-height:1.4;overflow:auto;padding:8px;white-space:pre-wrap;margin:0";
-box.textContent = lines.join("\n");
-document.body.appendChild(box);
-}
-if(window.location.href.indexOf("youtube.com/watch") > -1){
-setTimeout(function(){
-if(window.location.search.indexOf("ytprocomments") > -1){ ytproCommentsPanel(); return; }
-ytproDebugDump();
-}, 4500);
-}
-/*==== END TEMP DEBUG ====*/
