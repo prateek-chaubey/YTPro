@@ -1362,6 +1362,22 @@ toolbar.style.top = "auto";
 }catch(e){}
 }
 
+/*自校正：如果实际渲染位置和期望位置不一致（祖先带 transform 时 fixed 会
+相对祖先定位），把工具条改挂到 <html> 下再设一次 top。*/
+function ytproFixToolbarPlacement(toolbar){
+try{
+if(!toolbar || toolbar.style.display === "none") return;
+var want = ytproPlayerBottom();
+if(want <= 4) return;
+var r = toolbar.getBoundingClientRect();
+if(Math.abs(r.top - want) <= 6) return;
+if(toolbar.parentNode !== document.documentElement){
+document.documentElement.appendChild(toolbar);
+}
+toolbar.style.top = want + "px";
+}catch(e){}
+}
+
 function ytproPinToolbar(toolbar){
 if(!toolbar || toolbar._pinned) return;
 toolbar._pinned = true;
@@ -1387,11 +1403,14 @@ toolbar.style.boxShadow = isD ? "0 2px 10px rgba(0,0,0,.7)" : "0 2px 10px rgba(0
 ytproPositionToolbar(toolbar);
 /*播放器尺寸在加载过程中会变，前几秒多算几次*/
 [200, 500, 900, 1500, 2400, 3500].forEach(function(ms){
-setTimeout(function(){ ytproPositionToolbar(toolbar); }, ms);
+setTimeout(function(){ ytproPositionToolbar(toolbar); ytproFixToolbarPlacement(toolbar); }, ms);
 });
 
-window.addEventListener("scroll", function(){ ytproPositionToolbar(toolbar); }, {passive:true});
-window.addEventListener("resize", function(){ ytproPositionToolbar(toolbar); });
+window.addEventListener("scroll", function(){
+ytproPositionToolbar(toolbar);
+ytproFixToolbarPlacement(toolbar);
+}, {passive:true});
+window.addEventListener("resize", function(){ ytproPositionToolbar(toolbar); ytproFixToolbarPlacement(toolbar); });
 document.addEventListener("fullscreenchange", function(){ ytproPositionToolbar(toolbar); });
 }
 
