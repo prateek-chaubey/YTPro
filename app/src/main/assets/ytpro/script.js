@@ -3182,6 +3182,7 @@ catch{}
 
 // Start observing changes in the body
 observer.observe(targetNode, config);
+window.__ytproInitDone = true;
 ytproScheduleLiveChat();
 
 
@@ -3291,8 +3292,17 @@ lines.push("toolbar rect: top=" + Math.round(tr.top) + " h=" + Math.round(tr.hei
 lines.push("toolbar parent: " + (t.parentElement ? t.parentElement.tagName + " | " + String(t.parentElement.className).slice(0,60) : "-"));
 lines.push("toolbar prev=" + (t.previousElementSibling ? t.previousElementSibling.tagName : "-") + " next=" + (t.nextElementSibling ? t.nextElementSibling.tagName : "-"));
 lines.push("toolbar scrollLeft=" + t.scrollLeft + " scrollWidth=" + t.scrollWidth);
+lines.push("init done: " + (window.__ytproInitDone === true));
 var cb = document.getElementById("ytproCommentsBtn");
-lines.push("comments btn: " + (cb ? "yes" : "NO"));
+lines.push("comments btn: " + (cb ? "yes rect=" + JSON.stringify(cb.getBoundingClientRect()) : "NO"));
+try{ ensureCommentButton(); lines.push("ensureCommentButton: ok, btn now " + (document.getElementById("ytproCommentsBtn") ? "yes" : "NO")); }catch(e){ lines.push("ensureCommentButton threw: " + e.message); }
+if(t && t.children[0]){
+lines.push("--- toolbar items ---");
+Array.from(t.children[0].children).forEach(function(c){
+var r = c.getBoundingClientRect();
+lines.push("  " + (c.id || c.textContent.trim().slice(0,6)) + " x=" + Math.round(r.left) + " w=" + Math.round(r.width) + " h=" + Math.round(r.height));
+});
+}
 try{ var fe = ytproFindCommentsEntry(); lines.push("findCommentsEntry: " + (fe ? fe.tagName + " h=" + Math.round(fe.getBoundingClientRect().height) : "null")); }catch(e){ lines.push("findCommentsEntry threw: " + e.message); }
 lines.push("buttons: " + Array.from(t.children[0].children).map(function(c){ return (c.id || c.textContent.trim().slice(0,6)); }).join(" , "));
 }
@@ -3316,9 +3326,10 @@ box.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:214748
 box.textContent = lines.join("\n");
 document.body.appendChild(box);
 }
-if(window.location.search.indexOf("ytprodebug") > -1){
-var mode = window.location.search.split("ytprodebug=")[1] || "";
-if(mode.indexOf("comments") === 0){ setTimeout(function(){ ytproCommentsPanel(); }, 4000); }
-else { setTimeout(ytproDebugDump, 4000); }
+if(window.location.href.indexOf("youtube.com/watch") > -1){
+setTimeout(function(){
+if(window.location.search.indexOf("ytprocomments") > -1){ ytproCommentsPanel(); return; }
+ytproDebugDump();
+}, 4500);
 }
 /*==== END TEMP DEBUG ====*/
