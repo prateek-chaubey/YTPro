@@ -1489,7 +1489,10 @@ return Math.round(window.innerWidth * 9 / 16) + 2;
 }
 
 function ytproPositionCommentsSpace(panel){
-panel.style.top = Math.max(0, ytproPlayerBottom()) + "px";
+/*工具条固定在播放器下沿，评论区从工具条下面开始，标题不会被压住*/
+var bar = document.getElementById("ytproMainDivE");
+var barH = (bar && bar._pinned && bar.style.display !== "none") ? 50 : 0;
+panel.style.top = Math.max(0, ytproPlayerBottom() + barH) + "px";
 }
 
 function ytproCloseCommentsPanel(restoreView){
