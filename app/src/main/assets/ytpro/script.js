@@ -61,6 +61,7 @@ var YTProLocales = {
         commentsUnavailable: "Could not find the original YouTube comments on this page",
         commentsOnlyWatch: "Comments are available on video pages",
         openYouTubeComments: "Open YouTube comments",
+        collapse: "Collapse",
         originalCommentsOpened: "Opened original YouTube comments.",
         liveChat: "Live chat",
         liveChatOpened: "Opened YouTube live chat.",
@@ -102,6 +103,7 @@ var YTProLocales = {
         commentsUnavailable: "没有在当前页面找到 YouTube 原生评论区",
         commentsOnlyWatch: "评论区仅在视频页面可用",
         openYouTubeComments: "打开 YouTube 评论",
+        collapse: "收起",
         originalCommentsOpened: "已打开 YouTube 原生评论区。",
         liveChat: "直播聊天",
         liveChatOpened: "已打开 YouTube 直播聊天。",
@@ -1445,9 +1447,9 @@ panel.id = "ytproCommentsDiv";
 var btnStyle = "width:auto;min-width:150px;padding:9px 14px;border-radius:999px;background:" + d + ";color:" + c + ";";
 var head = '<div style="flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
 '<b style="font-size:17px;">' + ytproT(live ? "liveChat" : "comments") + '</b>' +
-'<button data-action="closeComments" style="width:auto;min-width:40px;padding:7px 11px;border-radius:999px;background:' + (isD ? "#353535" : "#e6e6e6") + ';color:' + (isD ? "#fff" : "#111") + ';">X</button>' +
 '</div>';
 var footer = '<div style="flex:0 0 auto;margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;">' +
+'<button data-action="closeComments" style="' + btnStyle + '">' + ytproT("collapse") + '</button>' +
 '<button data-action="openNativeComments" style="' + btnStyle + '">' + ytproT("openYouTubeComments") + '</button>' +
 '</div>';
 
