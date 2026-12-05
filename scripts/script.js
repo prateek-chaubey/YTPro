@@ -1420,8 +1420,6 @@ var host = document.getElementById('ytproMainDivE');
 if(!host) return;
 /*工具条初始化时可能还没渲染出锚点，这里补一次挂载*/
 ytproAttachToolbar(host);
-ytproPinToolbar(host);
-ytproPositionToolbar(host);
 if(document.getElementById("ytproCommentsBtn") != null) return;
 if(!host.querySelector("div")) return;
 var btn = document.createElement("div");
