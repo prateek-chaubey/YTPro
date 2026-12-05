@@ -1208,6 +1208,17 @@ var el = document.querySelector(selectors[i]);
 if(el && el.getBoundingClientRect().height > 0) return el;
 }
 
+/*兜底：YouTube 会改组件名（实测上面这些选择器可能全是 null），
+凡是自定义标签名里带 COMMENT 的可见元素都当作评论区*/
+try{
+var allTags = document.getElementsByTagName("*");
+for(var t = 0; t < allTags.length && t < 5000; t++){
+var tagName = allTags[t].tagName || "";
+if(tagName.indexOf("COMMENT") < 0) continue;
+if(allTags[t].getBoundingClientRect().height > 0) return allTags[t];
+}
+}catch(e){}
+
 var labelRe = /^(评论|全部评论|查看评论|Comments|View comments)(\s|$|\(|·|\d)/i;
 var nodes = document.querySelectorAll("button, a, [role='button'], ytm-button-renderer");
 for(var j = 0; j < nodes.length && j < 400; j++){
@@ -2197,19 +2208,25 @@ ytproMainDivA.setAttribute("style",`
 height:50px;width:100%;display:block;overflow:auto;
 `);
 
-/*挂载自定义工具条：新版 YouTube 移动版不一定有 slim-video-action-bar-actions，
-以前只认这一个锚点，找不到时工具条会被插进一个游离节点，
-导致"评论"按钮根本不显示，所以这里加了多级兜底锚点，并且允许后面重试挂载*/
+/*挂载自定义工具条。
+原来只认 .slim-video-action-bar-actions，而新版移动版页面里这个节点经常不存在
+（实测 NASA 直播页为 null），结果工具条要么插进游离节点、要么挂到 body 顶部盖住
+YouTube 头部。现在改成插到“视频信息区”前面（播放器下方、标题上方），找不到再退到播放器后面。*/
 function ytproAttachToolbar(toolbar){
 if(!toolbar || document.body.contains(toolbar)) return false;
-var anchor = document.getElementsByClassName('slim-video-action-bar-actions')[0] ||
-document.querySelector('ytm-slim-video-metadata-section-renderer') ||
-document.querySelector('ytm-slim-video-action-bar-renderer') ||
+var meta = document.querySelector('ytm-slim-video-metadata-section-renderer') ||
 document.querySelector('ytm-video-metadata-renderer') ||
-document.getElementById('player-container-id');
-if(!anchor || !anchor.parentNode) return false;
-anchor.parentNode.insertBefore(toolbar, anchor.nextSibling);
+document.querySelector('ytm-slim-metadata-renderer');
+if(meta && meta.parentNode){
+meta.parentNode.insertBefore(toolbar, meta);
 return true;
+}
+var player = document.getElementById('player-container-id');
+if(player && player.parentNode){
+player.parentNode.insertBefore(toolbar, player.nextSibling);
+return true;
+}
+return false;
 }
 
 ytproAttachToolbar(ytproMainDivA);
@@ -3141,19 +3158,13 @@ const observer = new MutationObserver(() => {
 
 //speed
 
-extraSpeed(); 
-  
-//ads Block
-adsBlock();
-
-
-//mE button
-addMaxButton();
-
-//settingsTab
-addSettingsTab();
-ensureCommentButton();
-ytproScheduleLiveChat();
+/*每一项单独 try，避免前面某项报错把后面的按钮（评论等）全部跳过*/
+try{ extraSpeed(); }catch(e){}
+try{ adsBlock(); }catch(e){}
+try{ addMaxButton(); }catch(e){}
+try{ addSettingsTab(); }catch(e){}
+try{ ensureCommentButton(); }catch(e){}
+try{ ytproScheduleLiveChat(); }catch(e){}
 
 
 try{
@@ -3278,7 +3289,11 @@ if(t){
 var tr = t.getBoundingClientRect();
 lines.push("toolbar rect: top=" + Math.round(tr.top) + " h=" + Math.round(tr.height) + " w=" + Math.round(tr.width));
 lines.push("toolbar parent: " + (t.parentElement ? t.parentElement.tagName + " | " + String(t.parentElement.className).slice(0,60) : "-"));
+lines.push("toolbar prev=" + (t.previousElementSibling ? t.previousElementSibling.tagName : "-") + " next=" + (t.nextElementSibling ? t.nextElementSibling.tagName : "-"));
 lines.push("toolbar scrollLeft=" + t.scrollLeft + " scrollWidth=" + t.scrollWidth);
+var cb = document.getElementById("ytproCommentsBtn");
+lines.push("comments btn: " + (cb ? "yes" : "NO"));
+try{ var fe = ytproFindCommentsEntry(); lines.push("findCommentsEntry: " + (fe ? fe.tagName + " h=" + Math.round(fe.getBoundingClientRect().height) : "null")); }catch(e){ lines.push("findCommentsEntry threw: " + e.message); }
 lines.push("buttons: " + Array.from(t.children[0].children).map(function(c){ return (c.id || c.textContent.trim().slice(0,6)); }).join(" , "));
 }
 var w = document.querySelector("ytm-watch");
