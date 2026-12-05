@@ -1388,6 +1388,29 @@ return {parent: content, before: null};
 return null;
 }
 
+/*面板定位：让面板正好贴在播放器下方，并把高度撑满剩余屏幕，
+这样它就是“视频下方一整块独立区域”，YouTube 的相关视频被挤到下面看不见。*/
+function ytproFitInlinePanel(panel){
+try{
+var player = document.getElementById("player-container-id") || document.querySelector(".video-stream");
+var playerH = 0;
+if(player){
+var pr = player.getBoundingClientRect();
+if(pr.height > 0) playerH = pr.height;
+}
+var rect = panel.getBoundingClientRect();
+var topInPage = (window.scrollY || window.pageYOffset || 0) + rect.top;
+var target = Math.max(0, topInPage - playerH - 4);
+try{ window.scrollTo({top:target, behavior:"smooth"}); }catch(e){ window.scrollTo(0, target); }
+
+setTimeout(function(){
+var top = panel.getBoundingClientRect().top;
+var avail = Math.round(window.innerHeight - Math.max(top, 0) - 6);
+panel.style.height = Math.max(260, avail) + "px";
+}, 450);
+}catch(e){}
+}
+
 function ytproShowInlineCommentsFallback(vid){
 var existing = document.getElementById("ytproCommentsDiv");
 if(existing){ existing.remove(); }
@@ -1397,19 +1420,21 @@ try{ live = !!vid && ytproIsLiveVideo(vid); }catch(e){}
 
 var panel = document.createElement("div");
 panel.id = "ytproCommentsDiv";
-panel.style.cssText = "width:100%;box-sizing:border-box;margin:10px 0 14px 0;padding:14px 16px;background:" + (isD ? "#202020" : "#f4f4f4") + ";color:" + (isD ? "#f5f5f5" : "#222") + ";font-size:14px;line-height:1.45;";
+panel.style.cssText = "display:flex;flex-direction:column;box-sizing:border-box;width:100%;margin:10px 0 16px 0;padding:12px 14px;border-radius:14px;" +
+"background:" + (isD ? "#1c1c1c" : "#f4f4f4") + ";border:1px solid " + (isD ? "#3a3a3a" : "#dcdcdc") + ";" +
+"color:" + (isD ? "#f5f5f5" : "#222") + ";font-size:14px;line-height:1.45;";
 
 var btnStyle = "width:auto;min-width:160px;padding:9px 14px;border-radius:999px;background:" + d + ";color:" + c + ";";
-var head = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
+var head = '<div style="flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
 '<b style="font-size:17px;">' + ytproT(live ? "liveChat" : "comments") + '</b>' +
 '<button data-action="closeComments" style="width:auto;min-width:40px;padding:7px 11px;border-radius:999px;background:' + (isD ? "#353535" : "#e6e6e6") + ';color:' + (isD ? "#fff" : "#111") + ';">X</button>' +
 '</div>';
 
 var body = live
-? '<div id="ytproInlineChatSlot"></div>'
-: '<div>' + ytproT("commentsUnavailable") + '</div>';
+? '<div id="ytproInlineChatSlot" style="flex:1 1 auto;min-height:0;margin-top:10px;"></div>'
+: '<div style="flex:0 0 auto;margin-top:10px;">' + ytproT("commentsUnavailable") + '</div>';
 
-body += '<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;">' +
+body += '<div style="flex:0 0 auto;margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;">' +
 '<button data-action="openNativeComments" style="' + btnStyle + '">' + ytproT("openYouTubeComments") + '</button>' +
 '</div>';
 
@@ -1439,12 +1464,13 @@ var frame = document.createElement("iframe");
 frame.src = ytproLiveChatUrl(vid);
 frame.setAttribute("referrerpolicy", "origin");
 frame.setAttribute("allow", "autoplay; encrypted-media");
-frame.style.cssText = "display:block;width:100%;height:420px;border:0;border-radius:12px;background:" + (isD ? "#0f0f0f" : "#fff") + ";";
+frame.style.cssText = "display:block;width:100%;height:100%;min-height:220px;border:0;border-radius:10px;background:" + (isD ? "#0f0f0f" : "#fff") + ";";
 slot.appendChild(frame);
 }
-}
-
+ytproFitInlinePanel(panel);
+}else{
 try{ panel.scrollIntoView({behavior:"smooth", block:"center"}); }catch(e){}
+}
 }
 
 function ytproCommentsPanel(){
