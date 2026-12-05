@@ -1362,55 +1362,94 @@ toolbar.appendChild(btn);
 }
 }
 
-/*兜底面板改成底部弹出层：
-原来它是插在页面里的普通 div，而插入点（ytproMainDivE）在顶部工具条里，
-结果面板被塞到页面最上方、把播放器往下顶，页面中间就出现一大片黑色空白。
-改成 position:fixed 的浮层后不会影响页面排版。*/
+/*评论/直播聊天面板：内联插在页面里（视频信息区之后），
+不要做成 fixed 浮层——浮层会盖住视频，点一下视频面板就没了，
+用户要的是“视频在上、评论在下”同一屏。*/
+function ytproCommentsHost(){
+var watch = document.querySelector('ytm-watch');
+var names = ["ytm-slim-video-metadata-section-renderer", "ytm-video-metadata-renderer", "ytm-slim-metadata-renderer"];
+var meta = null;
+for(var i = 0; i < names.length; i++){
+var m = document.querySelector(names[i]);
+if(!m) continue;
+if(m.closest && m.closest("ytm-mobile-topbar-renderer")) continue;
+meta = m;
+break;
+}
+if(meta && meta.parentNode && (!watch || watch.contains(meta))){
+return {parent: meta.parentNode, before: meta.nextSibling};
+}
+var toolbar = document.getElementById("ytproMainDivE");
+if(toolbar && toolbar.parentNode) return {parent: toolbar.parentNode, before: toolbar.nextSibling};
+if(watch && watch.children.length > 1){
+var content = watch.children[watch.children.length - 1];
+return {parent: content, before: null};
+}
+return null;
+}
+
 function ytproShowInlineCommentsFallback(vid){
 var existing = document.getElementById("ytproCommentsDiv");
 if(existing){ existing.remove(); }
 
-var scrim = document.createElement("div");
-scrim.id = "ytproCommentsDiv";
-scrim.style.cssText = "position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;";
+var live = false;
+try{ live = !!vid && ytproIsLiveVideo(vid); }catch(e){}
 
-var sheet = document.createElement("div");
-sheet.style.cssText = "width:100%;max-height:78%;overflow:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px)) 16px;border-radius:18px 18px 0 0;background:" + (isD ? "#202020" : "#f4f4f4") + ";color:" + (isD ? "#f5f5f5" : "#222") + ";font-size:14px;line-height:1.45;box-shadow:0 -6px 24px rgba(0,0,0,.45);";
-sheet.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">' +
-    '<b style="font-size:18px;">' + ytproT("comments") + '</b>' +
-    '<button data-action="closeComments" style="width:auto;min-width:42px;padding:8px 12px;border-radius:999px;background:' + (isD ? "#353535" : "#e6e6e6") + ';color:' + (isD ? "#fff" : "#111") + ';">X</button>' +
-    '</div>' +
-    '<div>' + ytproT("commentsUnavailable") + '</div>' +
-    '<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;">' +
-    (vid ? '<button data-action="openNativeLiveChat" style="width:auto;min-width:160px;padding:10px 14px;border-radius:999px;background:' + d + ';color:' + c + ';">' + ytproT("liveChat") + '</button>' : '') +
-    '<button data-action="openNativeComments" style="width:auto;min-width:180px;padding:10px 14px;border-radius:999px;background:' + d + ';color:' + c + ';">' + ytproT("openYouTubeComments") + '</button>' +
-    '</div>' +
-    '<div style="margin-top:10px;font-size:12px;opacity:.72;">' + (vid ? vid : "") + '</div>';
+var panel = document.createElement("div");
+panel.id = "ytproCommentsDiv";
+panel.style.cssText = "width:100%;box-sizing:border-box;margin:10px 0 14px 0;padding:14px 16px;background:" + (isD ? "#202020" : "#f4f4f4") + ";color:" + (isD ? "#f5f5f5" : "#222") + ";font-size:14px;line-height:1.45;";
 
-scrim.appendChild(sheet);
+var btnStyle = "width:auto;min-width:160px;padding:9px 14px;border-radius:999px;background:" + d + ";color:" + c + ";";
+var head = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
+'<b style="font-size:17px;">' + ytproT(live ? "liveChat" : "comments") + '</b>' +
+'<button data-action="closeComments" style="width:auto;min-width:40px;padding:7px 11px;border-radius:999px;background:' + (isD ? "#353535" : "#e6e6e6") + ';color:' + (isD ? "#fff" : "#111") + ';">X</button>' +
+'</div>';
 
-scrim.addEventListener("click", function(ev){
+var body = live
+? '<div id="ytproInlineChatSlot"></div>'
+: '<div>' + ytproT("commentsUnavailable") + '</div>';
+
+body += '<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;">' +
+'<button data-action="openNativeComments" style="' + btnStyle + '">' + ytproT("openYouTubeComments") + '</button>' +
+'</div>';
+
+panel.innerHTML = head + body;
+
+panel.addEventListener("click", function(ev){
 var btn = ev.target.closest("[data-action]");
-if(!btn){
-if(ev.target === scrim) scrim.remove();
-return;
-}
-if(btn.dataset.action === "closeComments"){ scrim.remove(); return; }
-if(btn.dataset.action === "openNativeLiveChat"){ ytproEmbedLiveChat(sheet, vid); return; }
+if(!btn) return;
+if(btn.dataset.action === "closeComments"){ panel.remove(); return; }
 if(btn.dataset.action === "openNativeComments"){
-scrim.remove();
+panel.remove();
 ytproOpenCommentsWithRetry(function(){
 Android.showToast(ytproT("commentsUnavailable"));
 });
 }
 });
 
-document.body.appendChild(scrim);
+var host = ytproCommentsHost();
+if(host && host.parent){ host.parent.insertBefore(panel, host.before); }
+else { document.body.appendChild(panel); }
+
+/*直播：直接把聊天内嵌进来，视频仍在上方可见*/
+if(live){
+var slot = panel.querySelector("#ytproInlineChatSlot");
+if(slot){
+var frame = document.createElement("iframe");
+frame.src = ytproLiveChatUrl(vid);
+frame.setAttribute("referrerpolicy", "origin");
+frame.setAttribute("allow", "autoplay; encrypted-media");
+frame.style.cssText = "display:block;width:100%;height:420px;border:0;border-radius:12px;background:" + (isD ? "#0f0f0f" : "#fff") + ";";
+slot.appendChild(frame);
+}
+}
+
+try{ panel.scrollIntoView({behavior:"smooth", block:"center"}); }catch(e){}
 }
 
 function ytproCommentsPanel(){
 var existing = document.getElementById("ytproCommentsDiv");
-if(existing){ existing.remove(); }
+if(existing){ existing.remove(); return; }
 
 if(!/youtube\.com\/(watch|shorts)/.test(window.location.href)){
 Android.showToast(ytproT("commentsOnlyWatch"));
@@ -1423,6 +1462,15 @@ return;
 }
 
 var vid = getVideoIdFromUrl();
+
+/*直播页的评论区通常不存在（只有聊天），直接内嵌聊天，别让用户等重试*/
+var isLive = false;
+try{ isLive = !!vid && ytproIsLiveVideo(vid); }catch(e){}
+if(isLive){
+ytproShowInlineCommentsFallback(vid);
+return;
+}
+
 ytproOpenCommentsWithRetry(function(){
 ytproShowInlineCommentsFallback(vid);
 });
