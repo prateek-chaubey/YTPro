@@ -1192,19 +1192,45 @@ host.appendChild(wrap);
 wrap.scrollIntoView({behavior:"smooth", block:"center"});
 }
 
-function openOriginalComments(){
-var selectors = ["ytm-comments-entry-point-header-renderer", "ytm-comment-section-renderer", "ytd-comments-header-renderer", "ytd-comments"];
+/*找出当前页面上的评论区入口（YouTube 移动版会改类名，所以加了多种兜底）*/
+function ytproFindCommentsEntry(){
+var selectors = [
+"ytm-comments-entry-point-header-renderer",
+"ytm-slim-comments-entry-point-header-renderer",
+"ytm-comments-entry-point-teaser-renderer",
+"ytm-comment-section-renderer",
+"ytd-comments-header-renderer",
+"ytd-comments",
+"#comments-button"
+];
 for(var i = 0; i < selectors.length; i++){
 var el = document.querySelector(selectors[i]);
-if(el){
-el.scrollIntoView({behavior:"smooth", block:"center"});
-var clickable = el.querySelector("button, a, [role='button']") || el;
+if(el && el.getBoundingClientRect().height > 0) return el;
+}
+
+var labelRe = /^(评论|全部评论|查看评论|Comments|View comments)(\s|$|\(|·|\d)/i;
+var nodes = document.querySelectorAll("button, a, [role='button'], ytm-button-renderer");
+for(var j = 0; j < nodes.length && j < 400; j++){
+var node = nodes[j];
+var tag = (node.tagName || "").toUpperCase();
+if(tag === "INPUT" || tag === "TEXTAREA") continue;
+var label = ((node.innerText || "") + " " + (node.getAttribute("aria-label") || "")).replace(/\s+/g, " ").trim();
+if(!label || label.length > 40) continue;
+if(labelRe.test(label)) return node;
+}
+return null;
+}
+
+function openOriginalComments(){
+var entry = ytproFindCommentsEntry();
+if(entry){
+try{ entry.scrollIntoView({behavior:"smooth", block:"center"}); }catch(e){}
+var clickable = entry.querySelector("button, a, [role='button']") || entry;
 setTimeout(function(target, fallback){
 ytproTapElement(target);
 if(target !== fallback) ytproTapElement(fallback);
-}, 120, clickable, el);
+}, 150, clickable, entry);
 return true;
-}
 }
 
 var sections = Array.from(document.querySelectorAll("ytm-item-section-renderer"));
@@ -1228,11 +1254,49 @@ return true;
 return false;
 }
 
+/*YouTube 的评论区是滚动到附近才懒加载的，点一次就判定“找不到”会误判，
+这里改成：反复尝试 + 必要时往下滚一点触发加载*/
+var ytproCommentsRetryTimer = null;
+function ytproOpenCommentsWithRetry(onFail){
+var tries = 0;
+var scrolled = 0;
+var finished = false;
+
+function stop(){
+finished = true;
+if(ytproCommentsRetryTimer != null){
+clearInterval(ytproCommentsRetryTimer);
+ytproCommentsRetryTimer = null;
+}
+}
+
+function attempt(){
+if(finished) return;
+tries++;
+if(openOriginalComments()){ stop(); return; }
+if(tries >= 12){ stop(); if(onFail) onFail(); return; }
+if(tries % 3 === 0 && scrolled < 3){
+scrolled++;
+try{ window.scrollBy(0, Math.round(window.innerHeight * 0.7)); }catch(e){}
+}
+}
+
+if(ytproCommentsRetryTimer != null){
+clearInterval(ytproCommentsRetryTimer);
+ytproCommentsRetryTimer = null;
+}
+attempt();
+if(!finished) ytproCommentsRetryTimer = setInterval(attempt, 350);
+}
+
 function ensureCommentButton(){
 if(window.location.href.indexOf("youtube.com/watch") < 0 && window.location.href.indexOf("youtube.com/shorts") < 0) return;
-if(document.getElementById("ytproCommentsBtn") != null) return;
 var host = document.getElementById('ytproMainDivE');
-if(!host || !host.querySelector("div")) return;
+if(!host) return;
+/*工具条初始化时可能还没渲染出锚点，这里补一次挂载*/
+ytproAttachToolbar(host);
+if(document.getElementById("ytproCommentsBtn") != null) return;
+if(!host.querySelector("div")) return;
 var btn = document.createElement("div");
 sty(btn);
 btn.id = "ytproCommentsBtn";
@@ -1248,41 +1312,50 @@ toolbar.appendChild(btn);
 }
 }
 
+/*兜底面板改成底部弹出层：
+原来它是插在页面里的普通 div，而插入点（ytproMainDivE）在顶部工具条里，
+结果面板被塞到页面最上方、把播放器往下顶，页面中间就出现一大片黑色空白。
+改成 position:fixed 的浮层后不会影响页面排版。*/
 function ytproShowInlineCommentsFallback(vid){
 var existing = document.getElementById("ytproCommentsDiv");
 if(existing){ existing.remove(); }
 
-var comments = document.createElement("div");
-comments.id = "ytproCommentsDiv";
-comments.style.cssText = "width:100%;max-width:none;margin:8px 0 14px 0;padding:16px 0;border-radius:0;background:" + (isD ? "#202020" : "#f4f4f4") + ";color:" + (isD ? "#f5f5f5" : "#222") + ";box-sizing:border-box;font-size:14px;line-height:1.45;";
-comments.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;padding:0 16px;">' +
+var scrim = document.createElement("div");
+scrim.id = "ytproCommentsDiv";
+scrim.style.cssText = "position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;";
+
+var sheet = document.createElement("div");
+sheet.style.cssText = "width:100%;max-height:78%;overflow:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px)) 16px;border-radius:18px 18px 0 0;background:" + (isD ? "#202020" : "#f4f4f4") + ";color:" + (isD ? "#f5f5f5" : "#222") + ";font-size:14px;line-height:1.45;box-shadow:0 -6px 24px rgba(0,0,0,.45);";
+sheet.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">' +
     '<b style="font-size:18px;">' + ytproT("comments") + '</b>' +
     '<button data-action="closeComments" style="width:auto;min-width:42px;padding:8px 12px;border-radius:999px;background:' + (isD ? "#353535" : "#e6e6e6") + ';color:' + (isD ? "#fff" : "#111") + ';">X</button>' +
     '</div>' +
-    '<div style="padding:0 16px;">' + ytproT("commentsUnavailable") + '</div>' +
-    '<div style="padding:0 16px;margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;">' +
+    '<div>' + ytproT("commentsUnavailable") + '</div>' +
+    '<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;">' +
     (vid ? '<button data-action="openNativeLiveChat" style="width:auto;min-width:160px;padding:10px 14px;border-radius:999px;background:' + d + ';color:' + c + ';">' + ytproT("liveChat") + '</button>' : '') +
     '<button data-action="openNativeComments" style="width:auto;min-width:180px;padding:10px 14px;border-radius:999px;background:' + d + ';color:' + c + ';">' + ytproT("openYouTubeComments") + '</button>' +
     '</div>' +
-    '<div style="padding:0 16px;margin-top:10px;font-size:12px;opacity:.72;">' + (vid ? vid : "") + '</div>';
+    '<div style="margin-top:10px;font-size:12px;opacity:.72;">' + (vid ? vid : "") + '</div>';
 
-comments.addEventListener("click", function(ev){
+scrim.appendChild(sheet);
+
+scrim.addEventListener("click", function(ev){
 var btn = ev.target.closest("[data-action]");
-if(!btn) return;
-if(btn.dataset.action === "closeComments") comments.remove();
-if(btn.dataset.action === "openNativeLiveChat") ytproEmbedLiveChat(comments, vid);
+if(!btn){
+if(ev.target === scrim) scrim.remove();
+return;
+}
+if(btn.dataset.action === "closeComments"){ scrim.remove(); return; }
+if(btn.dataset.action === "openNativeLiveChat"){ ytproEmbedLiveChat(sheet, vid); return; }
 if(btn.dataset.action === "openNativeComments"){
-if(!openOriginalComments()) ytproOpenInternalUrl("https://m.youtube.com/watch?v=" + encodeURIComponent(vid || "") + "#comments");
+scrim.remove();
+ytproOpenCommentsWithRetry(function(){
+Android.showToast(ytproT("commentsUnavailable"));
+});
 }
 });
 
-var host = document.getElementById("ytproMainDivE") || document.getElementById("player-container-id") || document.querySelector("ytm-watch");
-if(host && host.parentNode){
-host.parentNode.insertBefore(comments, host.nextSibling);
-}else{
-document.body.appendChild(comments);
-}
-comments.scrollIntoView({behavior:"smooth", block:"center"});
+document.body.appendChild(scrim);
 }
 
 function ytproCommentsPanel(){
@@ -1299,23 +1372,25 @@ Android.showToast(ytproT("liveChatOpened"));
 return;
 }
 
-if(openOriginalComments()){
-Android.showToast(ytproT("originalCommentsOpened"));
-return;
-}
-
 var vid = getVideoIdFromUrl();
+ytproOpenCommentsWithRetry(function(){
 ytproShowInlineCommentsFallback(vid);
+});
 }
 
 var ytproAutoLiveChatTimer = null;
 var ytproAutoLiveChatVideoId = "";
 var ytproAutoLiveChatOpenedVideoId = "";
 
+/*以前这里会在直播页面加载 400ms 后自动塞一个"评论"兜底面板，
+但那时候 YouTube 的评论区往往还没渲染出来，于是每次直播都必定弹出一个
+空面板（顶部"评论"+"X" + 一片黑），把页面顶变形。
+现在只在用户主动点"评论"时才去找评论区。*/
 function ytproScheduleLiveChat(){
-if(ytproAutoLiveChatTimer != null) return;
-ytproAutoLiveChatTimer = setTimeout(function(){
+if(ytproAutoLiveChatTimer != null){
+clearTimeout(ytproAutoLiveChatTimer);
 ytproAutoLiveChatTimer = null;
+}
 
 if(window.location.href.indexOf("youtube.com/watch") < 0){
 ytproAutoLiveChatVideoId = "";
@@ -1333,19 +1408,8 @@ if(ytproAutoLiveChatVideoId !== vid){
 ytproAutoLiveChatVideoId = vid;
 ytproAutoLiveChatOpenedVideoId = "";
 try{ document.getElementById("ytproCommentsDiv")?.remove(); }catch(e){}
+try{ document.getElementById("ytproLiveChatInline")?.remove(); }catch(e){}
 }
-
-if(ytproAutoLiveChatOpenedVideoId === vid || !ytproIsLiveVideo(vid) || document.getElementById("ytproLiveChatInline")) return;
-
-var host = document.getElementById("ytproMainDivE") || document.getElementById("player-container-id") || document.querySelector("ytm-watch");
-if(!host){
-ytproAutoLiveChatVideoId = "";
-return;
-}
-
-ytproAutoLiveChatOpenedVideoId = vid;
-ytproShowInlineCommentsFallback(vid, true);
-}, 400);
 }
 
 function checkUpdates(){
@@ -2133,7 +2197,22 @@ ytproMainDivA.setAttribute("style",`
 height:50px;width:100%;display:block;overflow:auto;
 `);
 
-insertAfter(document.getElementsByClassName('slim-video-action-bar-actions')[0],ytproMainDivA);
+/*挂载自定义工具条：新版 YouTube 移动版不一定有 slim-video-action-bar-actions，
+以前只认这一个锚点，找不到时工具条会被插进一个游离节点，
+导致"评论"按钮根本不显示，所以这里加了多级兜底锚点，并且允许后面重试挂载*/
+function ytproAttachToolbar(toolbar){
+if(!toolbar || document.body.contains(toolbar)) return false;
+var anchor = document.getElementsByClassName('slim-video-action-bar-actions')[0] ||
+document.querySelector('ytm-slim-video-metadata-section-renderer') ||
+document.querySelector('ytm-slim-video-action-bar-renderer') ||
+document.querySelector('ytm-video-metadata-renderer') ||
+document.getElementById('player-container-id');
+if(!anchor || !anchor.parentNode) return false;
+anchor.parentNode.insertBefore(toolbar, anchor.nextSibling);
+return true;
+}
+
+ytproAttachToolbar(ytproMainDivA);
 
 var ytproMainDiv=document.createElement("div");
 ytproMainDiv.setAttribute("style",`
