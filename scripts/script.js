@@ -1416,8 +1416,9 @@ function ytproPositionCommentsSpace(panel){
 panel.style.top = Math.max(0, ytproPlayerBottom()) + "px";
 }
 
-function ytproCloseCommentsPanel(){
+function ytproCloseCommentsPanel(restoreView){
 var panel = document.getElementById("ytproCommentsDiv");
+var hadPanel = !!panel;
 if(panel){
 try{ if(panel._onResize) window.removeEventListener("resize", panel._onResize); }catch(e){}
 panel.remove();
@@ -1425,6 +1426,10 @@ panel.remove();
 if(ytproCommentsScrollLock){
 try{ document.body.style.overflow = ""; }catch(e){}
 ytproCommentsScrollLock = false;
+}
+/*关掉之后把页面滚回视频/工具条位置，否则用户找不到重新打开评论的入口*/
+if(hadPanel && restoreView){
+try{ window.scrollTo({top:0, behavior:"smooth"}); }catch(e){ try{ window.scrollTo(0,0); }catch(_){} }
 }
 }
 
@@ -1463,9 +1468,9 @@ panel.addEventListener("click", function(ev){
 try{ ev.stopPropagation(); }catch(e){}
 var btn = ev.target.closest("[data-action]");
 if(!btn) return;
-if(btn.dataset.action === "closeComments"){ ytproCloseCommentsPanel(); return; }
+if(btn.dataset.action === "closeComments"){ ytproCloseCommentsPanel(true); return; }
 if(btn.dataset.action === "openNativeComments"){
-ytproCloseCommentsPanel();
+ytproCloseCommentsPanel(true);
 ytproOpenCommentsWithRetry(function(){
 Android.showToast(ytproT("commentsUnavailable"));
 });
@@ -1498,7 +1503,7 @@ try{ panel.scrollIntoView({behavior:"smooth", block:"center"}); }catch(e){}
 
 function ytproCommentsPanel(){
 var existing = document.getElementById("ytproCommentsDiv");
-if(existing){ ytproCloseCommentsPanel(); return; }
+if(existing){ ytproCloseCommentsPanel(true); return; }
 
 if(!/youtube\.com\/(watch|shorts)/.test(window.location.href)){
 Android.showToast(ytproT("commentsOnlyWatch"));
