@@ -65,6 +65,7 @@ var YTProLocales = {
         originalCommentsOpened: "Opened original YouTube comments.",
         liveChat: "Live chat",
         liveChatOpened: "Opened YouTube live chat.",
+        retryLiveChat: "Reload chat",
         download: "Download",
         heart: "Heart",
         pipMode: "PIP Mode",
@@ -107,6 +108,7 @@ var YTProLocales = {
         originalCommentsOpened: "已打开 YouTube 原生评论区。",
         liveChat: "直播聊天",
         liveChatOpened: "已打开 YouTube 直播聊天。",
+        retryLiveChat: "重试加载聊天",
         download: "下载",
         heart: "收藏",
         pipMode: "画中画",
@@ -1070,6 +1072,28 @@ try{ if(window.ytplayer?.config?.args?.raw_player_response) return window.ytplay
 return null;
 }
 
+/*真直播页的 ytInitialPlayerResponse 有时很晚才就绪，按钮刚生成时会把直播
+误判成普通视频。用标题/观看人数做二次判断，避免“评论打不开”的假象。*/
+function ytproLooksLiveNow(){
+try{
+var href = window.location.href || "";
+if(href.indexOf("youtube.com/watch") < 0 && href.indexOf("youtube.com/shorts") < 0) return false;
+var scopes = [];
+var names = ["ytm-slim-video-metadata-section-renderer", "ytm-video-metadata-renderer", "ytm-slim-metadata-renderer"];
+for(var i = 0; i < names.length; i++){
+var m = document.querySelector(names[i]);
+if(m && !(m.closest && m.closest("ytm-mobile-topbar-renderer"))) scopes.push(m);
+}
+var watch = document.querySelector("ytm-watch") || document.body;
+scopes.push(watch);
+var text = "";
+for(var j = 0; j < scopes.length; j++) text += ((scopes[j].innerText || scopes[j].textContent || "") + "\n");
+text = text.slice(0, 1500);
+if(/\d[\d,.\s]*\s*(人|位)?正在观看|\bLIVE\b|正在直播|直播中|直播\s*Live|直播Live/i.test(text)) return true;
+}catch(e){}
+return false;
+}
+
 function ytproIsLiveVideo(expectedVideoId){
 var response = ytproPlayerResponse();
 try{
@@ -1096,6 +1120,7 @@ try{
 var watchText = ((document.querySelector("ytm-watch") || document.body).innerText || "");
 if(/正在直播|直播中|实时聊天|直播聊天|聊天室|Live chat|Top chat|Chat replay/.test(watchText)) return true;
 }catch(e){}
+if(ytproLooksLiveNow()) return true;
 return false;
 }
 
@@ -1153,6 +1178,20 @@ return false;
 function ytproLiveChatUrl(vid){
 if(!vid) return "";
 return "https://www.youtube.com/live_chat?v=" + encodeURIComponent(vid) + "&embed_domain=m.youtube.com&is_popout=1";
+}
+
+/*聊天 iframe 偶尔会白屏，给底部“重试加载聊天”按钮复用同一段挂载逻辑。*/
+function ytproAppendLiveChatFrame(slot, vid, retry){
+if(!slot) return;
+var url = ytproLiveChatUrl(vid);
+if(!url) return;
+slot.innerHTML = "";
+var frame = document.createElement("iframe");
+frame.src = url + (retry ? "&retry=" + Date.now() : "");
+frame.setAttribute("referrerpolicy", "origin");
+frame.setAttribute("allow", "autoplay; encrypted-media");
+frame.style.cssText = "display:block;width:100%;height:100%;min-height:200px;border:0;border-radius:10px;background:" + (isD ? "#0f0f0f" : "#fff") + ";";
+slot.appendChild(frame);
 }
 
 function ytproOpenInternalUrl(url){
@@ -1344,11 +1383,20 @@ targetParent.insertBefore(toolbar, targetBefore);
 return true;
 }
 
+/*工具条只属于视频页。YouTube 是 SPA，离开 watch/shorts 后根节点里的
+fixed 工具条不会自动销毁，必须在其它页面主动隐藏，否则会像悬浮层一样
+一直盖在首页/“我”等页面上。*/
+function ytproIsWatchPage(){
+var href = window.location.href || "";
+return href.indexOf("youtube.com/watch") >= 0 || href.indexOf("youtube.com/shorts") >= 0;
+}
+
 /*把工具条固定在播放器下沿：向上滚动视频时这几个按钮（Gemini/评论/收藏/下载）
 不会再被滚走。用 fixed + 原位置占位块，页面布局不会跳。*/
 function ytproPositionToolbar(toolbar){
 if(!toolbar) return;
 try{
+if(!ytproIsWatchPage()){ toolbar.style.display = "none"; return; }
 if(document.fullscreenElement){ toolbar.style.display = "none"; return; }
 toolbar.style.display = "block";
 var top = ytproPlayerBottom();
@@ -1370,6 +1418,7 @@ toolbar.style.top = "auto";
 function ytproFixToolbarPlacement(toolbar){
 try{
 if(!toolbar || toolbar.style.display === "none") return;
+if(!ytproIsWatchPage()) return;
 var want = ytproPlayerBottom();
 if(want <= 4) return;
 var r = toolbar.getBoundingClientRect();
@@ -1417,27 +1466,56 @@ window.addEventListener("resize", function(){ ytproPositionToolbar(toolbar); ytp
 document.addEventListener("fullscreenchange", function(){ ytproPositionToolbar(toolbar); });
 }
 
+/*直播识别晚于按钮创建时，把“评论”刷新成“直播聊天”。*/
+function ytproRefreshCommentsButtonLabel(){
+var btn = document.getElementById("ytproCommentsBtn");
+if(!btn) return;
+var span = btn.querySelector("span");
+if(!span) return;
+var label = ytproT(ytproIsLiveVideo(getVideoIdFromUrl()) ? "liveChat" : "comments");
+if(span.textContent !== label) span.textContent = label;
+}
+
 function ensureCommentButton(){
-if(window.location.href.indexOf("youtube.com/watch") < 0 && window.location.href.indexOf("youtube.com/shorts") < 0) return;
+if(!ytproIsWatchPage()){
+var oldToolbar = document.getElementById("ytproMainDivE");
+if(oldToolbar){ try{ oldToolbar.style.display = "none"; }catch(e){} }
+return;
+}
 var host = document.getElementById('ytproMainDivE');
 if(!host) return;
 /*工具条初始化时可能还没渲染出锚点，这里补一次挂载*/
 ytproAttachToolbar(host);
 ytproPinToolbar(host);
-if(document.getElementById("ytproCommentsBtn") != null) return;
+ytproPositionToolbar(host);
+ytproFixToolbarPlacement(host);
+var existingBtn = document.getElementById("ytproCommentsBtn");
+if(existingBtn){ ytproRefreshCommentsButtonLabel(); return; }
 if(!host.querySelector("div")) return;
 var btn = document.createElement("div");
 sty(btn);
 btn.id = "ytproCommentsBtn";
 btn.style.width = "96px";
-btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v10H7l-3 3V5z" stroke="${c}" stroke-width="1.7" stroke-linejoin="round"/></svg><span style="margin-left:6px">${ytproT(ytproIsLiveVideo() ? "liveChat" : "comments")}</span>`;
-btn.addEventListener("click", ytproCommentsPanel);
+btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v10H7l-3 3V5z" stroke="${c}" stroke-width="1.7" stroke-linejoin="round"/></svg><span style="margin-left:6px">${ytproT(ytproIsLiveVideo(getVideoIdFromUrl()) ? "liveChat" : "comments")}</span>`;
+/*YouTube 的页面级触摸处理会把这次点击吞掉/立刻关掉面板；
+这里阻止冒泡，确保按钮点击稳定进入我们自己的面板逻辑。*/
+btn.addEventListener("click", function(ev){
+try{ ev.stopPropagation(); ev.preventDefault(); }catch(e){}
+ytproCommentsPanel();
+});
+["pointerdown", "mousedown", "touchstart"].forEach(function(type){
+btn.addEventListener(type, function(ev){ try{ ev.stopPropagation(); }catch(e){} });
+});
 var toolbar = host.querySelector("div");
 var anchor = toolbar.children.length > 1 ? toolbar.children[1] : null;
 if(anchor){
 toolbar.insertBefore(btn, anchor);
 }else{
 toolbar.appendChild(btn);
+}
+if(!btn._labelTimers){
+btn._labelTimers = true;
+[400, 1200, 2600, 5000].forEach(function(ms){ setTimeout(ytproRefreshCommentsButtonLabel, ms); });
 }
 }
 
@@ -1517,6 +1595,7 @@ ytproCloseCommentsPanel();
 
 var live = false;
 try{ live = !!vid && ytproIsLiveVideo(vid); }catch(e){}
+if(!live) live = ytproLooksLiveNow();
 
 var panel = document.createElement("div");
 panel.id = "ytproCommentsDiv";
@@ -1527,6 +1606,7 @@ var head = '<div style="flex:0 0 auto;display:flex;align-items:center;justify-co
 '</div>';
 var footer = '<div style="flex:0 0 auto;margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;">' +
 '<button data-action="closeComments" style="' + btnStyle + '">' + ytproT("collapse") + '</button>' +
+(live ? '<button data-action="reloadChat" style="' + btnStyle + '">' + ytproT("retryLiveChat") + '</button>' : '') +
 '<button data-action="openNativeComments" style="' + btnStyle + '">' + ytproT("openYouTubeComments") + '</button>' +
 '</div>';
 
@@ -1548,6 +1628,10 @@ try{ ev.stopPropagation(); }catch(e){}
 var btn = ev.target.closest("[data-action]");
 if(!btn) return;
 if(btn.dataset.action === "closeComments"){ ytproCloseCommentsPanel(true); return; }
+if(btn.dataset.action === "reloadChat"){
+ytproAppendLiveChatFrame(panel.querySelector("#ytproInlineChatSlot"), vid, true);
+return;
+}
 if(btn.dataset.action === "openNativeComments"){
 ytproCloseCommentsPanel(true);
 ytproOpenCommentsWithRetry(function(){
@@ -1564,14 +1648,7 @@ window.addEventListener("resize", panel._onResize);
 try{ document.body.style.overflow = "hidden"; ytproCommentsScrollLock = true; }catch(e){}
 
 var slot = panel.querySelector("#ytproInlineChatSlot");
-if(slot){
-var frame = document.createElement("iframe");
-frame.src = ytproLiveChatUrl(vid);
-frame.setAttribute("referrerpolicy", "origin");
-frame.setAttribute("allow", "autoplay; encrypted-media");
-frame.style.cssText = "display:block;width:100%;height:100%;min-height:200px;border:0;border-radius:10px;background:" + (isD ? "#0f0f0f" : "#fff") + ";";
-slot.appendChild(frame);
-}
+ytproAppendLiveChatFrame(slot, vid, false);
 }else{
 var host = ytproCommentsHost();
 if(host && host.parent){ host.parent.insertBefore(panel, host.before); }
@@ -1582,7 +1659,19 @@ try{ panel.scrollIntoView({behavior:"smooth", block:"center"}); }catch(e){}
 
 function ytproCommentsPanel(){
 var existing = document.getElementById("ytproCommentsDiv");
-if(existing){ ytproCloseCommentsPanel(true); return; }
+if(existing){
+/*SPA 切视频后可能残留一个不可见/已滚出屏幕的旧面板；
+这时不能再当成“已打开”，否则点击按钮永远没反应。*/
+var visible = false;
+try{
+var st = window.getComputedStyle(existing);
+var r = existing.getBoundingClientRect();
+visible = st.display !== "none" && st.visibility !== "hidden" &&
+r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+}catch(e){}
+if(!visible){ ytproCloseCommentsPanel(false); }
+else{ ytproCloseCommentsPanel(true); return; }
+}
 
 if(!/youtube\.com\/(watch|shorts)/.test(window.location.href)){
 Android.showToast(ytproT("commentsOnlyWatch"));
@@ -1592,10 +1681,12 @@ return;
 /*不再去点 YouTube 自己的聊天入口：有些页面会跳到独立聊天页，把视频顶掉。
 统一用下面的内联面板，视频始终留在上方。*/
 var vid = getVideoIdFromUrl();
+ytproRefreshCommentsButtonLabel();
 
 /*直播页的评论区通常不存在（只有聊天），直接内嵌聊天，别让用户等重试*/
 var isLive = false;
 try{ isLive = !!vid && ytproIsLiveVideo(vid); }catch(e){}
+if(!isLive) isLive = ytproLooksLiveNow();
 if(isLive){
 ytproShowInlineCommentsFallback(vid);
 return;
