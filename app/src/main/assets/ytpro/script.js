@@ -1477,6 +1477,7 @@ if(span.textContent !== label) span.textContent = label;
 }
 
 function ensureCommentButton(){
+ytproSyncPanelOnNavigation();
 if(!ytproIsWatchPage()){
 var oldToolbar = document.getElementById("ytproMainDivE");
 if(oldToolbar){ try{ oldToolbar.style.display = "none"; }catch(e){} }
@@ -1550,6 +1551,25 @@ return null;
 视频始终留在上方可见，点视频也不会把评论关掉。
 打开时锁住页面滚动，避免视频被滚走。*/
 var ytproCommentsScrollLock = false;
+var ytproLastPanelContext = "";
+
+/*YouTube 是 SPA，退出直播间/切视频时地址变了但 fixed 面板不会自己消失。
+这里用“当前页面 + 视频 ID”做上下文，变化时自动关掉旧面板。*/
+function ytproPanelContext(){
+var id = "";
+try{ id = getVideoIdFromUrl() || ""; }catch(e){}
+return (ytproIsWatchPage() ? "watch" : "off") + "|" + id;
+}
+
+function ytproSyncPanelOnNavigation(){
+var ctx = ytproPanelContext();
+if(ctx === ytproLastPanelContext) return;
+var previous = ytproLastPanelContext;
+ytproLastPanelContext = ctx;
+if(previous && document.getElementById("ytproCommentsDiv")){
+ytproCloseCommentsPanel(false);
+}
+}
 
 function ytproPlayerBottom(){
 try{
