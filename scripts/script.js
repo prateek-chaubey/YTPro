@@ -1,8 +1,8 @@
 /*****YTPRO*******
 Author: Prateek Chaubey
-Version: 4.0.2
+Version: 4.0.3
 URI: https://github.com/prateek-chaubey/YTPRO
-Last Updated On: 19 Dec , 2026 , 14:01 IST
+Last Updated On: 19 Dec , 2026 , 22:03 IST
 */
 
 
@@ -2349,124 +2349,115 @@ showHearts();
 }
 
 
-(function(){
-var _origFetch = window.fetch;
-if(!_origFetch) return;
+// AdBlocker which removes the ad contents from the fetch requests itself !!
+(() => {
+const _origFetch = window.fetch;
+window.fetch = async function(input, init) {
+try {
+const url = (typeof input === 'string') ? input : input.url;
 
-var blockedParts=["googleads.g.doubleclick.net","/youtubei/v1/player/ad_break","/pagead/adview","/api/stats/ads"];
-var needsClean=/\/youtubei\/v1\/(player|next|browse|search|get_watch|reel)/;
-var adWords=["adPlacements","adSlots","playerAds","adBreakHeartbeatParams","adSlotRenderer","shortsAdsRenderer"];
 
-function isBlocked(url){
-for(var i=0;i<blockedParts.length;i++){
-if(url.indexOf(blockedParts[i]) > -1) return true;
-}
-return false;
-}
 
-function hasAdWords(text){
-for(var i=0;i<adWords.length;i++){
-if(text.indexOf(adWords[i]) > -1) return true;
-}
-return false;
-}
+//block ad urls
+if(url.includes("googleads.g.doubleclick.net") || url.includes("youtube.com/youtubei/v1/player/ad_break") || url.includes("youtube.com/pagead/adview") || url.includes("youtube.com/api/stats/ads")){
 
-window.fetch = function(input, init){
+//console.log("Blocked",url);
+return "";
+}else if(url.includes("youtube.com/youtubei/")){
 
-var url="";
-try{
-url = (typeof input === 'string') ? input : ((input && input.url) || String(input));
-}catch(e){}
 
-//block ad urls. A real (empty) Response is returned, so YouTube code does not throw.
-if(isBlocked(url)){
-return Promise.resolve(new Response("{}",{status:200,headers:{"content-type":"application/json"}}));
-}
+const response = await _origFetch.apply(this, arguments);
 
-var p=_origFetch.apply(this, arguments);
 
-if(!needsClean.test(url)) return p;
 
-return p.then(function(response){
+try {
 
-if(!response || !response.ok) return response;
+const clone = response.clone();
+let data = await clone.json();
 
-return response.clone().text().then(function(text){
-
-if(!hasAdWords(text)) return response;
-
-var data=JSON.parse(text);
 
 //older version
-var pre=dig(data,"responseContext","webResponseContextExtensionData","webResponseContextPreloadData","preloadMessageNames",0);
-if(pre == "adSlotRenderer" || pre == "shortsAdsRenderer"){
+if(data?.responseContext?.webResponseContextExtensionData?.webResponseContextPreloadData?.preloadMessageNames?.[0] == "adSlotRenderer" || data?.responseContext?.webResponseContextExtensionData?.webResponseContextPreloadData?.preloadMessageNames?.[0] == "shortsAdsRenderer"){
 data={};
 }
 
+
 //remove the ad content
-delete data.adSlots;
-delete data.playerAds;
-delete data.adPlacements;
-delete data.adBreakHeartbeatParams;
+delete data?.adSlots;
+delete data?.playerAds;
+delete data?.adPlacements;
+delete data?.adBreakHeartbeatParams;
 
-//newer version
-var pr=dig(data,0,"playerResponse");
-if(pr){
-delete pr.adSlots;
-delete pr.playerAds;
-delete pr.adPlacements;
-delete pr.adBreakHeartbeatParams;
-}
 
-var newHeaders = new Headers(response.headers);
-newHeaders.delete("content-length");
-newHeaders.delete("content-encoding");
+//newer version update: 09 Feb , 2026 23:27 IST
+delete data?.[0]?.playerResponse?.adSlots;
+delete data?.[0]?.playerResponse?.playerAds;
+delete data?.[0]?.playerResponse?.adPlacements;
+delete data?.[0]?.playerResponse?.adBreakHeartbeatParams;
+
+
+const newBody = JSON.stringify(data);
+
+// Build new headers (update content-length + content-type)
+const newHeaders = new Headers(response.headers);
+newHeaders.set("content-length", String(newBody.length));
 newHeaders.set("content-type", "application/json");
 
-return new Response(JSON.stringify(data), {
+// Return modified Response
+return new Response(newBody, {
 status: response.status,
 statusText: response.statusText,
 headers: newHeaders
 });
-
-}).catch(function(){
-// not JSON or any other error: return the original response
+} catch (e) {
+// not JSON, return original
 return response;
-});
+}
 
-});
+
+
+}
+
+return _origFetch.apply(this, arguments);
+
+} catch (e) { /* ignore logging errors */ }
+
+return _origFetch.apply(this, arguments);
+
 
 };
+
 
 })();
 
 
 
 //modified XHR for the same purpose
-var XHR = window.XMLHttpRequest;
-var origOpen = XHR.prototype.open;
-var origSend = XHR.prototype.send;
+const XHR = window.XMLHttpRequest;
+const origOpen = XHR.prototype.open;
+const origSend = XHR.prototype.send;
 
-XHR.prototype.open = function(method, url){
+XHR.prototype.open = function(method, url, ...rest) {
 this._interceptedMethod = method;
-this._interceptedUrl = String(url);
-return origOpen.apply(this, arguments);
+this._interceptedUrl = url;
+return origOpen.apply(this, [method, url, ...rest]);
 };
 
 XHR.prototype.send = function(body) {
-var u=this._interceptedUrl || "";
 // Block certain URLs
 if (
-u.indexOf("googleads.g.doubleclick.net") > -1 ||
-u.indexOf("youtube.com/youtubei/v1/player/ad_break") > -1 ||
-u.indexOf("youtube.com/pagead/adview") > -1 ||
-u.indexOf("youtube.com/api/stats/ads") > -1
+this._interceptedUrl.includes("googleads.g.doubleclick.net") ||
+this._interceptedUrl.includes("youtube.com/youtubei/v1/player/ad_break") ||
+this._interceptedUrl.includes("youtube.com/pagead/adview") ||
+this._interceptedUrl.includes("youtube.com/api/stats/ads")
 ) {
+//console.warn("Blocked:", this._interceptedUrl);
 return;
 }
 
 return origSend.apply(this, arguments);
 };
+
 
 
 
