@@ -1,8 +1,8 @@
 /*****YTPRO*******
 Author: Prateek Chaubey
-Version: 4.0.0
+Version: 4.0.2
 URI: https://github.com/prateek-chaubey/YTPRO
-Last Updated On: 26 Sep , 2026 , 22:25 IST
+Last Updated On: 19 Dec , 2026 , 14:01 IST
 */
 
 
@@ -54,7 +54,7 @@ var sens=0.005;
 var vol=Android.getVolume();
 var brt = Android.getBrightness()/100;
 
-if(localStorage.getItem("saveCInfo") == null  || localStorage.getItem("gesC") == null || localStorage.getItem("gesM") == null || localStorage.getItem("bgplay") == null){
+if(localStorage.getItem("saveCInfo") == null  || localStorage.getItem("gesC") == null || localStorage.getItem("gesM") == null || localStorage.getItem("bgplay") == null || localStorage.getItem("communityPosts") == null){
 localStorage.setItem("autoSpn","true");
 localStorage.setItem("bgplay","true");
 localStorage.setItem("gesC","true");
@@ -64,6 +64,7 @@ localStorage.setItem("saveCInfo","true");
 localStorage.setItem("geminiModel","3.5 Flash-Lite");
 localStorage.setItem("prompt",`Give me details about this YouTube video Id: {videoId} , titled "{title}" , a detailed summary of timestamps with facts , resources and reviews of the main content`);
 localStorage.setItem("devMode","false");
+localStorage.setItem("communityPosts","false");
 
 localStorage.setItem("block_60fps","false");
 
@@ -109,6 +110,7 @@ var d="#f2f2f2";
 var dc="#fff";
 var isD=false;
 var dislikes="...";
+var likes = "...";
 
 
 if(document.cookie.indexOf("f6=40000") > -1){
@@ -169,7 +171,7 @@ disallowed_types.push('vp8');
 if (localStorage['VP9'] === 'false') {
 disallowed_types.push('vp9', 'vp09');
 }
-if (localStorage['AV1'] === 'true') {
+if (localStorage['AV1'] === 'false') {
 disallowed_types.push('av01', 'av99');
 }
 if (localStorage['Opus'] === 'false') {
@@ -355,6 +357,9 @@ return response.json();
 }).then(jsonObject => {
 if('dislikes' in jsonObject){
 dislikes=getDislikesInLocale(parseInt(jsonObject.dislikes));
+}
+if('likes' in jsonObject){
+likes=getDislikesInLocale(parseInt(jsonObject.likes));
 }
 }).catch(error => {});
 
@@ -727,7 +732,7 @@ ytpSetI.innerHTML+=`<br><b style='font-size:18px' >YT PRO Settings</b>
 <div data-action="follow" style="min-height:35px;height:auto;width:95%;margin:auto;background:#ee2a7b44;border-radius:30px;margin-bottom:15px;border:1px solid #ee2a7b;display:flex;padding:5px;gap:8px;">
 
 <img style="flex-shrink: 0;height:40px;width:40px;border-radius:50%;" src="https://raw.githubusercontent.com/prateek-chaubey/YTPro/refs/heads/main/.github/img/habitius.webp" >
-<div style="display:flex;flex-direction:column;align-items:flex-start;height:100%;width:auto;flex-shrink:0;font-size:14px;background:re;padding:0;"><b>Please follow Habitius on Instagram</b>For daily habit,lifestyle and health tips </div>
+<div style="display:flex;flex-direction:column;align-items:flex-start;height:100%;width:auto;flex-shrink:0;font-size:14px;background:re;padding:0;"><b>Please follow my page on Instagram &#129402;</b>For daily habit, lifestyle and health tips</div>
 
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="${isD ? "#ccc" : "#444"}" viewBox="0 0 16 16">
 <path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708"/>
@@ -1594,22 +1599,36 @@ if(window.location.href.indexOf("youtube.com/watch") > -1){
 
 
 try{
-var elm=document.getElementsByTagName("dislike-button-view-model")[0].children[0]; 
-elm.children[0].children[0].style.width="auto";
-elm.children[0].children[0].style.paddingRight="15px";
-
-let dislikesHtml=`<span class="slim-video-subtitle-substring slim-video-information-dislike-count"><span class="ytAttributedStringHost" dir="auto" aria-label="2.9m" role="text" style="">${dislikes} dislikes</span></span>`
 
 if(!document.getElementById("diskl")){
-  var diskl=document.createElement("span");
+  var diskl=document.createElement("div");
   diskl.setAttribute("id","diskl");
-  diskl.innerHTML=dislikesHtml;
-  
-insertAfter(document.getElementsByClassName("slim-video-information-like-count")[0],diskl);
-
+  Object.assign(diskl.style,{
+    marginTop:"7px",
+    fontSize:"9px"
+  });
+  diskl.innerHTML=`${dislikes}`;
+  document.querySelector("dislike-button-view-model").children[0].children[0].children[0].children[0].appendChild(diskl)  
 }else{
-document.getElementById("diskl").innerHTML=dislikesHtml;
+ document.getElementById("diskl").innerHTML=`${dislikes}`;
 }
+
+
+
+if(!document.getElementById("liskl")){
+  var liskl=document.createElement("div");
+  liskl.setAttribute("id","liskl");
+  Object.assign(liskl.style,{
+    marginTop:"7px",
+    fontSize:"9px"
+  });
+  liskl.innerHTML=`${likes}`;
+  document.querySelector("like-button-view-model").children[0].children[0].children[0].children[0].appendChild(liskl)  
+}else{
+document.getElementById("liskl").innerHTML=`${likes}`;
+}
+
+  
 
 }catch(e){}
 
@@ -1752,7 +1771,7 @@ ytproMainDivA.setAttribute("style",`
 height:50px;width:100%;display:block;overflow:auto;
 `);
 
-insertAfter(document.getElementsByClassName('slim-video-action-bar-actions')[0],ytproMainDivA);
+insertAfter(document.getElementsByClassName('ytCompactifyVideoActionBarViewModelHost')[0],ytproMainDivA);
 
 var ytproMainDiv=document.createElement("div");
 ytproMainDiv.setAttribute("style",`
@@ -2130,41 +2149,24 @@ function ytProHeart(x){
 
 var vid=(new URLSearchParams(window.location.search)).get('v') || window.location.pathname.replace("/shorts/","");
 
-var video = document.getElementsByClassName('video-stream')[0];
-var canvas = document.createElement('canvas');
-var context = canvas.getContext('2d');
-
 var isShorts = window.location.pathname.indexOf("shorts") > -1;
 
-if (isShorts) {
-  canvas.width = 90;
-  canvas.height = 160;
-  context.fillStyle = "black";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(video, 0, 0, canvas.width, canvas.height);
-} else {
-  canvas.width = 320;
-  canvas.height = 180;
-  context.fillStyle = "black";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(video, 0, 0, canvas.width, canvas.height);
-}
   
-var dataURI = canvas.toDataURL('image/jpeg');
+var thumb="https://i.ytimg.com/vi/"+vid+"/"+(isShorts ? "hqdefault" : "mqdefault")+".jpg";
 
 
 if(window.location.pathname.indexOf("shorts") > -1){
 
 var vDetails={
-thumb:dataURI,
+thumb:thumb,
 title:document.getElementsByClassName('ytShortsVideoTitleViewModelShortsVideoTitle')[0].textContent.replaceAll("|","").replaceAll("\\","").replaceAll("?","").replaceAll("*","").replaceAll("<","").replaceAll("/","").replaceAll(":","").replaceAll('"',"").replaceAll(">","")
 };
 
 }else{
 
 var vDetails={
-thumb:dataURI,
-title:document.getElementsByClassName('slim-video-metadata-header')[0].textContent.replaceAll("|","").replaceAll("\\","").replaceAll("?","").replaceAll("*","").replaceAll("<","").replaceAll("/","").replaceAll(":","").replaceAll('"',"").replaceAll(">","")
+thumb:thumb,
+title:document.getElementsByClassName('ytVideoMetadataViewModelTitle')[0].textContent.replaceAll("|","").replaceAll("\\","").replaceAll("?","").replaceAll("*","").replaceAll("<","").replaceAll("/","").replaceAll(":","").replaceAll('"',"").replaceAll(">","")
 }
 
 /*
@@ -2347,119 +2349,124 @@ showHearts();
 }
 
 
+(function(){
+var _origFetch = window.fetch;
+if(!_origFetch) return;
 
-// AdBlocker which removes the ad contents from the fetch requests itself !!
-(() => {
-const _origFetch = window.fetch;
-window.fetch = async function(input, init) {
-try {
-const url = (typeof input === 'string') ? input : input.url;
+var blockedParts=["googleads.g.doubleclick.net","/youtubei/v1/player/ad_break","/pagead/adview","/api/stats/ads"];
+var needsClean=/\/youtubei\/v1\/(player|next|browse|search|get_watch|reel)/;
+var adWords=["adPlacements","adSlots","playerAds","adBreakHeartbeatParams","adSlotRenderer","shortsAdsRenderer"];
 
+function isBlocked(url){
+for(var i=0;i<blockedParts.length;i++){
+if(url.indexOf(blockedParts[i]) > -1) return true;
+}
+return false;
+}
 
+function hasAdWords(text){
+for(var i=0;i<adWords.length;i++){
+if(text.indexOf(adWords[i]) > -1) return true;
+}
+return false;
+}
 
-//block ad urls
-if(url.includes("googleads.g.doubleclick.net") || url.includes("youtube.com/youtubei/v1/player/ad_break") || url.includes("youtube.com/pagead/adview") || url.includes("youtube.com/api/stats/ads")){
+window.fetch = function(input, init){
 
-//console.log("Blocked",url);
-return "";
-}else if(url.includes("youtube.com/youtubei/")){
+var url="";
+try{
+url = (typeof input === 'string') ? input : ((input && input.url) || String(input));
+}catch(e){}
 
+//block ad urls. A real (empty) Response is returned, so YouTube code does not throw.
+if(isBlocked(url)){
+return Promise.resolve(new Response("{}",{status:200,headers:{"content-type":"application/json"}}));
+}
 
-const response = await _origFetch.apply(this, arguments);
+var p=_origFetch.apply(this, arguments);
 
+if(!needsClean.test(url)) return p;
 
+return p.then(function(response){
 
-try {
+if(!response || !response.ok) return response;
 
-const clone = response.clone();
-let data = await clone.json();
+return response.clone().text().then(function(text){
 
+if(!hasAdWords(text)) return response;
+
+var data=JSON.parse(text);
 
 //older version
-if(data?.responseContext?.webResponseContextExtensionData?.webResponseContextPreloadData?.preloadMessageNames?.[0] == "adSlotRenderer" || data?.responseContext?.webResponseContextExtensionData?.webResponseContextPreloadData?.preloadMessageNames?.[0] == "shortsAdsRenderer"){
+var pre=dig(data,"responseContext","webResponseContextExtensionData","webResponseContextPreloadData","preloadMessageNames",0);
+if(pre == "adSlotRenderer" || pre == "shortsAdsRenderer"){
 data={};
 }
 
-
 //remove the ad content
-delete data?.adSlots;
-delete data?.playerAds;
-delete data?.adPlacements;
-delete data?.adBreakHeartbeatParams;
+delete data.adSlots;
+delete data.playerAds;
+delete data.adPlacements;
+delete data.adBreakHeartbeatParams;
 
+//newer version
+var pr=dig(data,0,"playerResponse");
+if(pr){
+delete pr.adSlots;
+delete pr.playerAds;
+delete pr.adPlacements;
+delete pr.adBreakHeartbeatParams;
+}
 
-//newer version update: 09 Feb , 2026 23:27 IST
-delete data?.[0]?.playerResponse?.adSlots;
-delete data?.[0]?.playerResponse?.playerAds;
-delete data?.[0]?.playerResponse?.adPlacements;
-delete data?.[0]?.playerResponse?.adBreakHeartbeatParams;
-
-
-const newBody = JSON.stringify(data);
-
-// Build new headers (update content-length + content-type)
-const newHeaders = new Headers(response.headers);
-newHeaders.set("content-length", String(newBody.length));
+var newHeaders = new Headers(response.headers);
+newHeaders.delete("content-length");
+newHeaders.delete("content-encoding");
 newHeaders.set("content-type", "application/json");
 
-// Return modified Response
-return new Response(newBody, {
+return new Response(JSON.stringify(data), {
 status: response.status,
 statusText: response.statusText,
 headers: newHeaders
 });
-} catch (e) {
-// not JSON, return original
+
+}).catch(function(){
+// not JSON or any other error: return the original response
 return response;
-}
+});
 
-
-
-}
-
-return _origFetch.apply(this, arguments);
-
-} catch (e) { /* ignore logging errors */ }
-
-return _origFetch.apply(this, arguments);
-
+});
 
 };
-
 
 })();
 
 
 
 //modified XHR for the same purpose
-const XHR = window.XMLHttpRequest;
-const origOpen = XHR.prototype.open;
-const origSend = XHR.prototype.send;
+var XHR = window.XMLHttpRequest;
+var origOpen = XHR.prototype.open;
+var origSend = XHR.prototype.send;
 
-XHR.prototype.open = function(method, url, ...rest) {
+XHR.prototype.open = function(method, url){
 this._interceptedMethod = method;
-this._interceptedUrl = url;
-return origOpen.apply(this, [method, url, ...rest]);
+this._interceptedUrl = String(url);
+return origOpen.apply(this, arguments);
 };
 
 XHR.prototype.send = function(body) {
+var u=this._interceptedUrl || "";
 // Block certain URLs
 if (
-this._interceptedUrl.includes("googleads.g.doubleclick.net") ||
-this._interceptedUrl.includes("youtube.com/youtubei/v1/player/ad_break") ||
-this._interceptedUrl.includes("youtube.com/pagead/adview") ||
-this._interceptedUrl.includes("youtube.com/api/stats/ads")
+u.indexOf("googleads.g.doubleclick.net") > -1 ||
+u.indexOf("youtube.com/youtubei/v1/player/ad_break") > -1 ||
+u.indexOf("youtube.com/pagead/adview") > -1 ||
+u.indexOf("youtube.com/api/stats/ads") > -1
 ) {
-//console.warn("Blocked:", this._interceptedUrl);
 return;
 }
 
 return origSend.apply(this, arguments);
 };
-
-
-
-
 
 
 
